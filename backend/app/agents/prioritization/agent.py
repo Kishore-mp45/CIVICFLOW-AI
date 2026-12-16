@@ -1,0 +1,287 @@
+"""Prioritization Agent: LLM qualitative ratings + deterministic Python score (P8-T08)."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from copy import deepcopy
+from typing import Any
+
+from sqlalchemy.orm import Session
+
+from app.agents.base import run_agent_with_retry
+from app.agents.prioritization.prompt import PROMPT_VERSION, SYSTEM_PROMPT, build_user_prompt
+from app.agents.prioritization.schema import PrioritizationLLMOutput
+from app.agents.prioritization.tools import (
+    MEASURABLE_FACTORS,
+    SensitivePlaceLookup,
+    gather_measurable_factors,
+    persist_priority_assessment,
+)
+from app.core.config import Settings
+from app.llm.client import LLMClientAPI, model_for_agent
+from app.schemas.configuration import ScoringConfig
+from app.services import configuration, scoring
+from app.services.scoring import FactorRatingInput
+from app.workflow.state import (
+    WorkflowState,
+    effective_category_id,
+    effective_factor_ratings,
+    effective_location,
+)
+
+
+def _as_str_list(raw: Any) -> list[str]:
+    if not isinstance(raw, list):
+        return []
+    return [str(item).strip() for item in raw if str(item).strip()]
+
+
+def _extract_evidence_findings(state: WorkflowState) -> list[Mapping[str, Any]]:
+    inputs = state.get("inputs")
+    if not isinstance(inputs, Mapping):
+        return []
+    parts = inputs.get("parts")
+    if not isinstance(parts, list):
+        return []
+    return [
+        part
+        for part in parts
+        if isinstance(part, Mapping) and str(part.get("kind") or "") != "text"
+    ]
+
+
+def _format_location_summary(location: Mapping[str, Any]) -> str | None:
+    parts: list[str] = []
+    address = location.get("address_text")
+    if isinstance(address, str) and address.strip():
+        parts.append(f"Address: {address.strip()}")
+    return "; ".join(parts) if parts else None
+
+
+def _format_verification_notes(verification: Mapping[str, Any]) -> str | None:
+    notes: list[str] = []
+    missing = _as_str_list(verification.get("missing_details"))
+    contradictions = _as_str_list(verification.get("contradictions"))
+    if missing:
+        notes.append(f"Missing details noted: {', '.join(missing)}")
+    if contradictions:
+        notes.append(f"Contradictions noted: {', '.join(contradictions)}")
+    area_name = verification.get("area_name")
+    if isinstance(area_name, str) and area_name.strip():
+        notes.append(f"Jurisdiction area: {area_name.strip()}")
+    return "\n".join(notes) if notes else None
+
+
+def _coerce_factor_input(raw_value: Any) -> FactorRatingInput:
+    if isinstance(raw_value, FactorRatingInput):
+        return raw_value
+    if isinstance(raw_value, str):
+        normalized = raw_value.strip().lower()
+        return FactorRatingInput(rating=normalized or None, reason="")
+    if isinstance(raw_value, Mapping):
+        raw_rating = raw_value.get("rating")
+        rating = raw_rating.strip().lower() if isinstance(raw_rating, str) else None
+        if rating == "":
+            rating = None
+        raw_numeric = raw_value.get("numeric_value")
+        numeric_value = float(raw_numeric) if isinstance(raw_numeric, int | float) else None
+        reason = str(raw_value.get("reason") or "")
+        return FactorRatingInput(
+            rating=rating,
+            numeric_value=numeric_value,
+            reason=reason,
+            unavailable=bool(raw_value.get("unavailable")),
+        )
+    return FactorRatingInput(rating=None, reason="")
+
+
+def _serialize_factor_rating(item: FactorRatingInput) -> dict[str, Any]:
+    payload: dict[str, Any] = {
+        "rating": item.rating,
+        "reason": item.reason,
+    }
+    if item.numeric_value is not None:
+        payload["numeric_value"] = item.numeric_value
+    if item.unavailable:
+        payload["unavailable"] = True
+    return payload
+
+
+def _normalize_llm_factor_ratings(
+    llm_output: PrioritizationLLMOutput,
+    qualitative_factors: list[str],
+) -> dict[str, FactorRatingInput]:
+    qualitative_set = set(qualitative_factors)
+    normalized_lookup = {name.lower(): name for name in qualitative_factors}
+    ratings: dict[str, FactorRatingInput] = {}
+
+    for raw_name, item in llm_output.factor_ratings.items():
+        if raw_name in MEASURABLE_FACTORS:
+            continue
+        target_name = raw_name
+        if target_name not in qualitative_set:
+            candidate = raw_name.strip().lower().replace(" ", "_")
+            if candidate in normalized_lookup:
+                target_name = normalized_lookup[candidate]
+        if target_name in MEASURABLE_FACTORS:
+            continue
+        ratings[target_name] = FactorRatingInput(
+            rating=item.rating,
+            reason=item.reason.strip(),
+        )
+    return ratings
+
+
+def run_prioritization_agent(
+    state: WorkflowState,
+    *,
+    session: Session,
+    settings: Settings,
+    llm_client: LLMClientAPI,
+    sensitive_place_lookup: SensitivePlaceLookup | None = None,
+) -> dict[str, Any]:
+    """Run the Prioritization Agent and deterministic Python scoring (P8-T08).
+
+    The LLM supplies qualitative factor ratings and justifications only. Deterministic Python
+    gathers measurable factors, applies staff factor overrides from ``state["decisions"]``,
+    computes the score and level via ``services/scoring.py``, and persists ``PriorityAssessment``
+    when ``workflow_run_id`` is present and no required factor is missing.
+    """
+    identity = state.get("identity") or {}
+    raw_complaint_id = identity.get("complaint_id")
+    raw_workflow_run_id = identity.get("workflow_run_id")
+    complaint_id = int(raw_complaint_id) if isinstance(raw_complaint_id, int) else None
+    workflow_run_id = int(raw_workflow_run_id) if isinstance(raw_workflow_run_id, int) else None
+
+    scoring_config, config_version = configuration.get_active_settings(
+        session, "scoring", ScoringConfig
+    )
+    qualitative_factors = [
+        name
+        for name, weight in scoring_config.factor_weights.items()
+        if weight > 0 and name not in MEASURABLE_FACTORS
+    ]
+
+    updated_control = deepcopy(dict(state.get("control") or {}))
+    updated_control["current_step"] = "prioritization"
+
+    if qualitative_factors:
+        inputs_section = state.get("inputs") or {}
+        complaint_section = state.get("complaint") or {}
+        verification_section = state.get("verification") or {}
+        location = effective_location(state)
+
+        user_content = build_user_prompt(
+            qualitative_factors=qualitative_factors,
+            rating_scale=scoring_config.rating_scale,
+            complaint_summary=str(complaint_section.get("summary") or ""),
+            description=str(inputs_section.get("description") or ""),
+            category_name=(
+                str(complaint_section["category_name"])
+                if complaint_section.get("category_name")
+                else None
+            ),
+            category_id=effective_category_id(state),
+            hazard_indicators=_as_str_list(complaint_section.get("hazard_indicators")),
+            details=_as_str_list(complaint_section.get("details")),
+            evidence_findings=_extract_evidence_findings(state),
+            location_summary=_format_location_summary(location),
+            verification_notes=_format_verification_notes(verification_section),
+        )
+
+        def _require_every_factor(output: PrioritizationLLMOutput) -> PrioritizationLLMOutput:
+            rated = _normalize_llm_factor_ratings(output, qualitative_factors)
+            omitted = [name for name in qualitative_factors if name not in rated]
+            if omitted:
+                raise ValueError(
+                    f"factor_ratings must include {', '.join(omitted)}; "
+                    "use a null rating when the evidence is insufficient."
+                )
+            return output
+
+        llm_output, error = run_agent_with_retry(
+            agent="prioritization",
+            schema=PrioritizationLLMOutput,
+            llm_client=llm_client,
+            model_name=model_for_agent(settings, "prioritization"),
+            system_prompt=SYSTEM_PROMPT,
+            user_content=user_content,
+            prompt_version=PROMPT_VERSION,
+            validator=_require_every_factor,
+            session=session,
+            workflow_run_id=workflow_run_id,
+            max_retries=settings.llm_max_retries,
+        )
+        if llm_output is None:
+            errors = list(updated_control.get("errors") or [])
+            errors.append(
+                {
+                    "agent": "prioritization",
+                    "step": "prioritization",
+                    "error": error or "Prioritization agent failed to produce valid ratings.",
+                }
+            )
+            updated_control["errors"] = errors
+            return {"prioritization": None, "control": updated_control}
+    else:
+        llm_output = PrioritizationLLMOutput(factor_ratings={}, confidence=1.0)
+
+    llm_ratings = _normalize_llm_factor_ratings(llm_output, qualitative_factors)
+    measurable_ratings = gather_measurable_factors(
+        session,
+        state,
+        scoring_config,
+        sensitive_place_lookup=sensitive_place_lookup,
+    )
+
+    # Combine fresh LLM qualitative ratings + fresh measurable factors, then apply any staff
+    # edits from state["decisions"] via effective_factor_ratings() without mutating `state`.
+    merged_agent_ratings: dict[str, dict[str, Any]] = {
+        name: _serialize_factor_rating(item) for name, item in llm_ratings.items()
+    }
+    for name, item in measurable_ratings.items():
+        merged_agent_ratings[name] = _serialize_factor_rating(item)
+
+    candidate_state: WorkflowState = {
+        **state,
+        "prioritization": {"factor_ratings": merged_agent_ratings},
+    }
+    effective_raw = effective_factor_ratings(candidate_state)
+
+    factor_inputs: dict[str, FactorRatingInput] = {}
+    serialized_ratings: dict[str, dict[str, Any]] = {}
+    for factor_name, raw_val in effective_raw.items():
+        coerced = _coerce_factor_input(raw_val)
+        factor_inputs[factor_name] = coerced
+        serialized_ratings[factor_name] = _serialize_factor_rating(coerced)
+
+    scoring_result = scoring.calculate_priority(
+        scoring_config,
+        config_version.id,
+        factor_inputs,
+    )
+
+    if (
+        complaint_id is not None
+        and workflow_run_id is not None
+        and not scoring_result.missing_factors
+    ):
+        persist_priority_assessment(
+            session,
+            complaint_id=complaint_id,
+            workflow_run_id=workflow_run_id,
+            scoring_result=scoring_result,
+        )
+
+    return {
+        "prioritization": {
+            "factor_ratings": serialized_ratings,
+            "factors": scoring_result.factors,
+            "score": float(scoring_result.score) if scoring_result.has_value else None,
+            "level": scoring_result.level if scoring_result.has_value else None,
+            "config_version_id": scoring_result.config_version_id,
+            "missing_factors": list(scoring_result.missing_factors),
+            "confidence": float(llm_output.confidence),
+        },
+        "control": updated_control,
+    }

@@ -1,0 +1,35 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node / frontend
+node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Uploaded files and runtime data
+uploads/
+storage/
+chroma_data/
+
+# Model caches
+.cache/
+huggingface/
+models/
+
+# Editor and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

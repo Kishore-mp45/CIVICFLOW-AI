@@ -1,0 +1,19 @@
+{
+  "_note": "SAMPLE DATA. A made-up city of plain rectangles, only for development and tests. These are not real boundaries (PC-03 is still open). Coordinates are longitude then latitude.",
+  "areas": [
+    {"type": "city", "name": "[SAMPLE] Sampletown", "parent": null,
+     "wkt": "MULTIPOLYGON(((78.00 20.00, 78.20 20.00, 78.20 20.20, 78.00 20.20, 78.00 20.00)))"},
+    {"type": "zone", "name": "[SAMPLE] North Zone", "parent": "[SAMPLE] Sampletown",
+     "wkt": "MULTIPOLYGON(((78.00 20.10, 78.20 20.10, 78.20 20.20, 78.00 20.20, 78.00 20.10)))"},
+    {"type": "zone", "name": "[SAMPLE] South Zone", "parent": "[SAMPLE] Sampletown",
+     "wkt": "MULTIPOLYGON(((78.00 20.00, 78.20 20.00, 78.20 20.10, 78.00 20.10, 78.00 20.00)))"},
+    {"type": "ward", "name": "[SAMPLE] Ward N1", "parent": "[SAMPLE] North Zone",
+     "wkt": "MULTIPOLYGON(((78.00 20.10, 78.10 20.10, 78.10 20.20, 78.00 20.20, 78.00 20.10)))"},
+    {"type": "ward", "name": "[SAMPLE] Ward N2", "parent": "[SAMPLE] North Zone",
+     "wkt": "MULTIPOLYGON(((78.10 20.10, 78.20 20.10, 78.20 20.20, 78.10 20.20, 78.10 20.10)))"},
+    {"type": "ward", "name": "[SAMPLE] Ward S1", "parent": "[SAMPLE] South Zone",
+     "wkt": "MULTIPOLYGON(((78.00 20.00, 78.10 20.00, 78.10 20.10, 78.00 20.10, 78.00 20.00)))"},
+    {"type": "ward", "name": "[SAMPLE] Ward S2", "parent": "[SAMPLE] South Zone",
+     "wkt": "MULTIPOLYGON(((78.10 20.00, 78.20 20.00, 78.20 20.10, 78.10 20.10, 78.10 20.00)))"}
+  ]
+}

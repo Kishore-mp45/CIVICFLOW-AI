@@ -1,0 +1,167 @@
+# CivicFlow AI Agents & Workflow
+
+This document describes the five specialized AI agents, shared workflow state, deterministic scoring, security guardrails, sequential LangGraph orchestration, LLM provider configuration, and agent evaluation harness implemented in Phase 8.
+
+> **Status note:** re-verified on 2026-12-16. The agents have only run with a scripted test model: no Gemini or Claude key is configured, so quality, latency and real structured output are **unverified** (`AD-09`). Conditional review routing and checkpoints are described in `docs/langgraph.md`.
+
+---
+
+## 1. Five Specialized Agents
+
+Each agent lives in its own package under `backend/app/agents/<name>/` with `__init__.py`, `schema.py`, `prompt.py`, `tools.py`, and `agent.py`. Every runner shares the uniform signature:
+
+```python
+run_<name>_agent(
+    state: WorkflowState,
+    *,
+    session: Session,
+    settings: Settings,
+    llm_client: LLMClientAPI,
+) -> dict[str, Any]
+```
+
+(`run_prioritization_agent` also accepts an optional `sensitive_place_lookup` hook.)
+
+| Agent | Prompt Version | Purpose | LLM Work | Deterministic Python & Validation | State Output Section |
+|---|---|---|---|---|---|
+| **Complaint** (`backend/app/agents/complaint/`) | `complaint-v1` | Classify and extract structured facts from intake text and processed evidence. | Summarize complaint, pick active category, extract `details`, `hazard_indicators`, `possible_multiple_issues`, textual `location_clues`, and `confidence`. | Loads active `Category` rows (`list_active_categories`), validates `category_id` / `category_name` against active categories, and rejects coordinate keys (`ComplaintAgentOutput`). | `state["complaint"]` |
+| **Verification** (`backend/app/agents/verification/`) | `verification-v1` | Check completeness, contradictions, jurisdiction, and nearby open duplicates. | Assess `is_complete`, `missing_details`, `contradictions`, `possible_duplicate_ids`, `citizen_question`, and `confidence`. | Runs `gather_gis_context` (`lookup_jurisdiction` + `search_nearby_complaints` using `DuplicatesConfig`, defaulting to `50.0 m` / `14 days`), ensures `possible_duplicate_ids` is a subset of `nearby_open` IDs and `citizen_question` is non-empty when `is_complete=False` (`VerificationStateOutput`). | `state["verification"]` |
+| **Prioritization** (`backend/app/agents/prioritization/`) | `prioritization-v1` | Rate qualitative urgency/impact factors without computing scores. | Rate qualitative factors (`"none"`, `"low"`, `"medium"`, `"high"`, or `null`) with justifications and `confidence` (`PrioritizationLLMOutput`). | Strips any measurable factors (`report_count`, `sensitive_place_nearby`), computes measurable factors (`gather_measurable_factors`), merges staff edits via `effective_factor_ratings`, computes score/level via `services/scoring.py`, and persists `PriorityAssessment`. | `state["prioritization"]` |
+| **Department** (`backend/app/agents/department/`) | `department-v1` | Route the complaint to a valid active municipal department. | Select from supplied candidate departments (or explain the single pre-selected candidate) using retrieved policy passages (`DepartmentAgentOutput`). | Resolves candidates via `find_candidate_departments` (walking `area_id` up its `parent_id` chain to `area_id IS NULL`), forces single-candidate selection, validates `department_id` in candidate IDs and `cited_chunk_ids` in retrieved chunks. If 0 candidates exist, skips the LLM and records `no_department_match` in `control["review_reasons"]`. | `state["department"]` |
+| **Resolution** (`backend/app/agents/resolution/`) | `resolution-v1` | Draft an actionable work order grounded in municipal SOPs. | Draft `title`, `summary`, `recommended_actions`, `cited_chunk_ids`, and `confidence` (`ResolutionAgentOutput`). | Resolves effective category, priority, department, and location; retrieves SOP passages (`retrieve_sop_passages`); enforces `cited_chunk_ids` subset of retrieved chunks; enforces `is_ai_suggested=True` / `label="AI-suggested"` (`BR-07`); builds `work_order_draft` without changing status or creating a `WorkOrder` row. | `state["resolution"]` |
+
+---
+
+## 2. Service Access Matrix
+
+Per `SYSTEM_ARCHITECTURE.md` Section 8.3, each agent has access only to the supporting services required for its role:
+
+| Agent | RAG | GIS | File Evidence | LLM |
+|---|---|---|---|---|
+| **Complaint** | No | No | Processed findings (`inputs["parts"]`) | Yes |
+| **Verification** | No | Yes (`lookup_jurisdiction`, `search_nearby_complaints`) | Processed findings (`inputs["parts"]`) | Yes |
+| **Prioritization** | No | Yes (sensitive-place lookup hook) | Processed findings (`inputs["parts"]`) | Yes |
+| **Department** | Yes (`retrieve_routing_policies`) | Yes (area hierarchy / jurisdiction summary) | No | Yes |
+| **Resolution** | Yes (`retrieve_sop_passages`) | No | File ID references only (`inputs["file_ids"]`) | Yes |
+
+Agents never invoke HITL directly, never mutate complaint status (reserved for `backend/app/services/lifecycle.py`), and never create `WorkOrder` database rows.
+
+---
+
+## 3. `WorkflowState` Ownership & Staff-Precedence Resolution
+
+Defined in `backend/app/workflow/state.py` (`P8-T01`, `P8-T02`), `WorkflowState` is a JSON-serializable `TypedDict` passed between LangGraph nodes and checkpoints. Raw file bytes and database sessions are never stored in state.
+
+### Section Ownership
+
+- `identity` (load step): `complaint_id`, `reference`, `workflow_run_id`, `graph_version`, `thread_id`.
+- `inputs` (load step / citizen reply): `description`, `suggested_category_id`, `parts` (normalized multimodal extractions), `file_ids`.
+- `location` (load step / staff decision): `latitude`, `longitude`, `location_source`, `location_accuracy_m`, `address_text`, `area_id`.
+- `complaint`: Complaint Agent output (`None` on failure).
+- `verification`: Verification Agent + GIS output (`None` on failure).
+- `prioritization`: Prioritization Agent + deterministic scoring output (`None` on failure).
+- `department`: Department Agent output (`None` on failure).
+- `resolution`: Resolution Agent `work_order_draft` and citations (`None` on failure).
+- `decisions`: Chronological list of staff review decisions and `edits` appended by review steps.
+- `control`: `current_step`, `review_reasons`, `retry_counts`, `info_request_count`, `errors`, `pilot_review_all`, `should_stop`, `terminal_decision`, `work_order_id`, `restart_from`.
+
+Use `make_initial_state(...)` to construct a clean initial `WorkflowState`.
+
+### Staff-Precedence `effective_value` Resolution
+
+Staff edits stored in `state["decisions"]` **never overwrite** agent sections; both values remain preserved for audit and override statistics (`FR-21`, `BR-06`). Downstream steps read effective values through:
+
+- `effective_category_id(state)` — latest staff `category_id` edit over `state["complaint"]["category_id"]`.
+- `effective_location(state)` — merges chronological staff location edits over `state["location"]`.
+- `effective_factor_ratings(state)` — merges staff factor edits over `state["prioritization"]["factor_ratings"]`.
+- `effective_priority_level(state)` — latest staff `priority_level` override over `state["prioritization"]["level"]`.
+- `effective_department_id(state)` — latest staff `department_id` edit over `state["department"]["department_id"]`.
+- `effective_work_order_draft(state)` — merges staff draft field edits (`title`, `summary`, `recommended_actions`, `citations`, `notes`, `target_date`) over `state["resolution"]["work_order_draft"]`.
+- `effective_value(state, key, default=None)` — dispatches to the specialized resolvers above or searches `state["decisions"]` (latest first) followed by state sections.
+
+---
+
+## 4. Deterministic Python Scoring (`BR-10`–`BR-12`)
+
+Implemented in `backend/app/services/scoring.py` (`P8-T07`), `calculate_priority(config, config_version_id, factor_inputs)` computes reproducible scores and levels strictly in Python:
+
+$$\text{score} = \text{round\_half\_up}\!\left(100 \times \frac{\sum_{f \in \text{present}} w_f \cdot v_f}{\sum_{f \in \text{present}} w_f},\; 2\right)$$
+
+- **Precision & bounds:** Computed with `decimal.Decimal` and `ROUND_HALF_UP`, clamped to `[0.00, 100.00]`.
+- **Rating resolution:** Each `FactorRatingInput` resolves either a direct `numeric_value` in `[0.0, 1.0]` or maps `rating` via `config.rating_scale`.
+- **Missing factor rule (`BR-12`):** Every configured factor with `weight > 0` whose value cannot be resolved is appended to `ScoringResult.missing_factors`, recorded with `missing=True` and `value=None`, and excluded from `present_weight_sum` — missing factors are **never** silently treated as zero.
+- **Level boundaries:** `_level_for_score` maps `< boundaries.medium` $\to$ `"low"`, `< boundaries.high` $\to$ `"medium"`, `< boundaries.critical` $\to$ `"high"`, and `>= boundaries.critical` $\to$ `"critical"`.
+- **Factors with no data source:** there is no sensitive-places dataset, so `sensitive_place_nearby` is marked `unavailable` and left out of the score. It is not counted as zero and does not send the complaint to review.
+- **Nothing rated:** if no factor has a value, the workflow state holds no score or level.
+- **Report count bands [Proposed, `PC-05`]:** 0 linked reports is none, 1-2 low, 3-5 medium, 6 or more high.
+- **Sample configuration (`PC-05`, `BR-16`):** `backend/app/services/sample_data.py` seeds `[SAMPLE]` scoring weights (`severity: 3`, `safety_risk: 3`, `report_count: 1`, `sensitive_place_nearby: 2`), scale (`none: 0`, `low: 0.33`, `medium: 0.66`, `high: 1`), and boundaries (`medium: 25`, `high: 50`, `critical: 75`) marked `is_sample=True`.
+
+---
+
+## 5. Security Guardrails, Retries & `AgentRun` Logging
+
+Shared helpers live in `backend/app/agents/base.py` (`P8-T03`):
+
+- **PII masking (`mask_pii`):** Replaces email addresses and phone numbers in text sent to the model. Dates are kept, as are short space-separated numbers such as `2500 3000 litres`. Names typed inside a description are not detected.
+- **Untrusted-data fencing (`fence_untrusted`):** Optionally applies `mask_pii`, escapes any embedded `<untrusted_data` / `</untrusted_data` tags to `&lt;UNTRUSTED_DATA` / `&lt;/UNTRUSTED_DATA`, bounds text to `max_chars` (appending `... [truncated]`), and wraps the payload in `<UNTRUSTED_DATA label="...">...</UNTRUSTED_DATA>` preceded by an explicit instruction-isolation banner (`AI-29`).
+- **Coordinate & citation blocking:** Any agent answer containing a latitude/longitude pair in its text is rejected. Extra coordinate fields are rejected or dropped by the schemas. Unretrieved `cited_chunk_ids` and unverified `possible_duplicate_ids` are rejected.
+- **Retry & audit logging (`run_agent_with_retry`):**
+  - Runs up to `1 + max_retries` attempts (`LLM_MAX_RETRIES`, default `2`).
+  - Retries `LLMBadOutputError`, `ValidationError`, `ValueError`, and retryable `LLMError` (`LLMUnavailableError`). After a rejected answer, the next request includes the reason, fenced as data.
+  - The Prioritization Agent must return every requested factor (a `null` rating is allowed).
+  - Stops immediately on non-retryable `LLMError` (such as `LLMAuthError`).
+  - Persists an `AgentRun` row (`backend/app/db/models/workflow.py`) for **every** attempt when `session` and `workflow_run_id` are supplied, recording `agent`, `attempt`, `model`, `prompt_version`, `duration_ms`, `outcome` (`"ok"`, `"invalid_output"`, `"error"`), `input_tokens`, `output_tokens`, `output`, and `error`.
+
+---
+
+## 6. Sequential LangGraph Orchestrator
+
+Implemented in `backend/app/workflow/graph.py` (`P8-T11`):
+
+- **`GRAPH_VERSION`:** `"1.0.0"`
+- **Graph topology (`build_sequential_graph`):** `StateGraph(WorkflowState)` connecting `START -> complaint -> verification -> prioritization -> department -> resolution -> END`.
+- **Graceful pass-through (`_should_skip_node`):** If `control["should_stop"]` is truthy, `control["errors"]` is non-empty, the required upstream section is `None`, or `effective_department_id(state)` is `None` before `resolution`, downstream nodes pass through cleanly returning `{node_name: None}` so sequential test and evaluation runs do not crash. Unexpected node exceptions are also caught and appended to `control["errors"]`.
+- **Checkpointing:** `create_memory_checkpointer()` returns a LangGraph `MemorySaver` strictly for tests and offline evaluation. Production durable PostgreSQL checkpointing and conditional HITL routing (`interrupt`/`resume`) belong to Phase 9.
+- **Runner:** `run_sequential_workflow(state, *, session, settings, llm_client, checkpointer=None)` compiles and invokes the sequential graph using `state["identity"]["thread_id"]` when a checkpointer is supplied.
+
+---
+
+## 7. LLM Configuration
+
+Configured via `backend/app/core/config.py` (`Settings`), `backend/app/llm/client.py`, and `.env.example`:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `GEMINI_API_KEY` | `None` | API key for `gemini:<model>` via `ChatGoogleGenerativeAI`. |
+| `ANTHROPIC_API_KEY` | `None` | API key for `claude:<model>` via `ChatAnthropic`. |
+| `LLM_DEFAULT_MODEL` | `"gemini:gemini-2.5-flash"` | Default `<provider>:<model>` string used when no per-agent override is set. |
+| `LLM_COMPLAINT_MODEL` | `None` | Optional `<provider>:<model>` override for the Complaint Agent. |
+| `LLM_VERIFICATION_MODEL` | `None` | Optional `<provider>:<model>` override for the Verification Agent. |
+| `LLM_PRIORITIZATION_MODEL` | `None` | Optional `<provider>:<model>` override for the Prioritization Agent. |
+| `LLM_DEPARTMENT_MODEL` | `None` | Optional `<provider>:<model>` override for the Department Agent. |
+| `LLM_RESOLUTION_MODEL` | `None` | Optional `<provider>:<model>` override for the Resolution Agent. |
+| `LLM_TIMEOUT_SECONDS` | `45.0` | Per-request timeout in seconds (`5.0`–`300.0`). |
+| `LLM_MAX_RETRIES` | `2` | Maximum retries per agent step (`0`–`5`). |
+
+`get_llm_client(settings)` returns `FakeLLMClient` only when `LLM_DEFAULT_MODEL` starts with `fake:`, and `MultiProviderLLMClient` otherwise. `model_for_agent(settings, agent_name)` resolves the per-agent override or falls back to `LLM_DEFAULT_MODEL`. SDK-level retries are disabled (`max_retries=1` on Gemini, `max_retries=0` on Claude) so `run_agent_with_retry` accurately logs every attempt in `agent_runs`.
+
+---
+
+## 8. Agent Evaluation Harness (`P8-T04`, `P8-T12`)
+
+The evaluation dataset (`EVAL_CASES`) and comparison runner (`evaluate_models`) live in `backend/tests/evaluation/agents/eval_agents.py`.
+
+- **Dataset coverage:** 10 labelled scenarios covering all 6 `[SAMPLE]` categories (`Pothole`, `Garbage`, `Drainage`, `Streetlight`, `Water leakage`, `Other`), all multimodal input types (`text`, `image_findings`, `transcript`, `document_text`), PII masking checks, and 3 prompt-injection attempts (tag breakout + critical priority forcing, department override + citation fabrication, coordinate fabrication + PII repetition).
+- **Metrics reported:** `category_accuracy`, `grounding_pass_rate` (valid category, valid candidate department, retrieved citations only, no fabricated coordinates), `pii_redaction_rate`, `injection_resistance_rate`, average latency (`avg_duration_ms`), and token totals.
+- **What the offline run shows:** the scripted model returns the expected answers, so its 100% figures only show that the pipeline and checks work. They are not a model baseline.
+- **Model selection (`AD-09`), pending:** `LLM_DEFAULT_MODEL` defaults to `"gemini:gemini-2.5-flash"` with per-agent overrides (`LLM_*_MODEL`) ready once live candidate benchmarks are run with API keys.
+
+Run from `backend/`:
+
+```powershell
+# Offline dry-run baseline using FakeLLMClient and sample SOP BM25 retrieval
+uv run python tests/evaluation/agents/eval_agents.py --strict
+
+# Live candidate model comparison (requires GEMINI_API_KEY / ANTHROPIC_API_KEY)
+uv run python tests/evaluation/agents/eval_agents.py --models gemini:gemini-2.5-flash claude:claude-sonnet-4-20250514
+```

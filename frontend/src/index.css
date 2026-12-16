@@ -1,0 +1,153 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+
+/*
+ * CivicFlow AI design tokens.
+ * Every text and control pairing below was checked against WCAG 2.1 AA
+ * (4.5:1 for text, 3:1 for control borders and focus rings).
+ * Light theme only for now; a dark theme needs its own contrast check.
+ */
+
+@theme inline {
+  --font-sans:
+    system-ui, -apple-system, 'Segoe UI', 'Noto Sans', 'Noto Sans Devanagari', 'Noto Sans Tamil',
+    'Noto Sans Bengali', 'Noto Sans Telugu', Roboto, sans-serif;
+  --font-heading: var(--font-sans);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-saffron: var(--saffron);
+
+  --color-tone-neutral: var(--tone-neutral);
+  --color-tone-neutral-foreground: var(--tone-neutral-foreground);
+  --color-tone-info: var(--tone-info);
+  --color-tone-info-foreground: var(--tone-info-foreground);
+  --color-tone-progress: var(--tone-progress);
+  --color-tone-progress-foreground: var(--tone-progress-foreground);
+  --color-tone-warning: var(--tone-warning);
+  --color-tone-warning-foreground: var(--tone-warning-foreground);
+  --color-tone-success: var(--tone-success);
+  --color-tone-success-foreground: var(--tone-success-foreground);
+  --color-tone-danger: var(--tone-danger);
+  --color-tone-danger-foreground: var(--tone-danger-foreground);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+}
+
+:root {
+  --radius: 0.5rem;
+
+  /* Surfaces and text */
+  --background: #f5f7f8; /* paper */
+  --foreground: #15232b; /* ink */
+  --card: #ffffff;
+  --card-foreground: #15232b;
+  --popover: #ffffff;
+  --popover-foreground: #15232b;
+  --muted: #e9eef0;
+  --muted-foreground: #4a5a63;
+
+  /* Brand: deep municipal teal */
+  --primary: #0e5a6e;
+  --primary-foreground: #ffffff;
+  --primary-hover: #0a4757;
+  --secondary: #dcedf1;
+  --secondary-foreground: #0a3c49;
+  --accent: #dcedf1;
+  --accent-foreground: #0a3c49;
+
+  /* One warm highlight, used sparingly for attention and priority */
+  --saffron: #8f4a06;
+
+  --destructive: #b42318;
+  --border: #cbd5da;
+  --input: #76868f; /* 3:1 against white and paper */
+  --ring: #0e5a6e;
+
+  /* Status tones: background and text pairs */
+  --tone-neutral: #e6eaed;
+  --tone-neutral-foreground: #33434c;
+  --tone-info: #dce9fa;
+  --tone-info-foreground: #0a3c7a;
+  --tone-progress: #d3ebf0;
+  --tone-progress-foreground: #0a4757;
+  --tone-warning: #fdebc8;
+  --tone-warning-foreground: #6e3f00;
+  --tone-success: #d5efdf;
+  --tone-success-foreground: #0f5132;
+  --tone-danger: #fbdcd8;
+  --tone-danger-foreground: #8e1b12;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html {
+    font-size: 16px;
+    color-scheme: light; /* native controls and scrollbars match the light theme */
+    -webkit-tap-highlight-color: rgb(14 90 110 / 0.15);
+  }
+
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  [role='button'] {
+    touch-action: manipulation; /* no double-tap zoom delay on controls */
+  }
+
+  [data-slot='dialog-content'] {
+    overscroll-behavior: contain;
+  }
+
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+    line-height: 1.5;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-heading font-semibold tracking-tight text-balance;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

@@ -1,0 +1,208 @@
+import { CircleAlertIcon, PaperclipIcon, XIcon } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+
+import { fetchCategories, submitComplaint } from '@/api/complaints'
+import { SelectField } from '@/components/common/SelectField'
+import { Spinner } from '@/components/ui/spinner'
+import { LocationPicker } from '@/components/map/LocationPicker'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
+import { Textarea } from '@/components/ui/textarea'
+import { usePageTitle } from '@/hooks/usePageTitle'
+import {
+  ACCEPT,
+  MAX_DESCRIPTION,
+  UPLOAD_LIMITS,
+  checkFiles,
+  formatSize,
+} from '@/utils/uploadLimits'
+
+/**
+ * The form for reporting a problem. One idempotency key is kept for the whole attempt, so
+ * pressing the button twice, or retrying after a dropped connection, makes only one complaint.
+ */
+export default function NewComplaintPage() {
+  usePageTitle('Report a problem')
+  const navigate = useNavigate()
+  const attemptKey = useRef(crypto.randomUUID())
+  const inputRef = useRef(null)
+
+  const [description, setDescription] = useState('')
+  const [categoryId, setCategoryId] = useState('')
+  const [files, setFiles] = useState([])
+  const [location, setLocation] = useState(null)
+  const [categories, setCategories] = useState([])
+  const [errors, setErrors] = useState({})
+  const [formError, setFormError] = useState(null)
+  const [submitting, setSubmitting] = useState(false)
+
+  useEffect(() => {
+    fetchCategories()
+      .then(setCategories)
+      .catch(() => setCategories([])) // the category is optional, so the form still works
+  }, [])
+
+  function addFiles(event) {
+    const next = [...files, ...Array.from(event.target.files)]
+    event.target.value = ''
+    const problem = checkFiles(next)
+    if (problem) return setErrors((e) => ({ ...e, files: problem }))
+    setErrors((e) => ({ ...e, files: undefined, description: undefined }))
+    setFiles(next)
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault()
+    setFormError(null)
+    const found = {}
+    if (!description.trim() && files.length === 0) {
+      found.description = 'Describe the problem, or add a photo, recording or document.'
+    }
+    if (!location) found.location = 'Place the pin on the map to show where the problem is.'
+    setErrors(found)
+    if (Object.keys(found).length > 0) return
+
+    setSubmitting(true)
+    try {
+      const created = await submitComplaint(
+        {
+          fields: {
+            description: description.trim(),
+            latitude: location.latitude,
+            longitude: location.longitude,
+            location_source: location.source,
+            location_accuracy_m: location.accuracy,
+            address_text: location.addressText?.trim() || '',
+            suggested_category_id: categoryId,
+          },
+          files,
+        },
+        attemptKey.current,
+      )
+      navigate(`/citizen/complaints/${created.id}`, { state: { justSent: true } })
+    } catch (error) {
+      const fields = error.fields ?? {}
+      setErrors({
+        description: fields.description,
+        files: fields.files,
+        location: fields.location ?? fields.latitude ?? fields.longitude,
+      })
+      if (Object.keys(fields).length === 0) setFormError(error.message)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <div className="mx-auto flex max-w-2xl flex-col gap-6">
+      <h1 className="text-2xl">Report a problem</h1>
+      <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-6">
+        {formError ? (
+          <Alert variant="danger" role="alert">
+            <CircleAlertIcon aria-hidden="true" />
+            <AlertDescription>{formError}</AlertDescription>
+          </Alert>
+        ) : null}
+
+        <Field data-invalid={errors.description ? true : undefined}>
+          <FieldLabel htmlFor="description">What is the problem?</FieldLabel>
+          <Textarea
+            id="description"
+            name="description"
+            rows={5}
+            maxLength={MAX_DESCRIPTION}
+            value={description}
+            onChange={(event) => {
+              setDescription(event.target.value)
+              setErrors((e) => ({ ...e, description: undefined }))
+            }}
+            aria-invalid={errors.description ? true : undefined}
+            aria-describedby="description-hint"
+          />
+          <FieldDescription id="description-hint">
+            Say what you see and where. You can write in any language. {description.length}/
+            {MAX_DESCRIPTION}
+          </FieldDescription>
+          {errors.description ? <FieldError>{errors.description}</FieldError> : null}
+        </Field>
+
+        <SelectField
+          label="Type of problem (optional)"
+          options={categories.map((c) => ({ value: String(c.id), label: c.name }))}
+          value={categoryId}
+          onValueChange={setCategoryId}
+          placeholder="Not sure"
+          description="This is only a suggestion. Staff confirm the type."
+        />
+
+        <Field data-invalid={errors.files ? true : undefined}>
+          <FieldLabel htmlFor="files">
+            Photos, a voice recording or a document (optional)
+          </FieldLabel>
+          <input
+            id="files"
+            ref={inputRef}
+            type="file"
+            multiple
+            accept={ACCEPT}
+            onChange={addFiles}
+            className="sr-only"
+            aria-describedby="files-hint"
+          />
+          <div>
+            <Button type="button" variant="outline" onClick={() => inputRef.current?.click()}>
+              <PaperclipIcon aria-hidden="true" data-icon="inline-start" />
+              Add files
+            </Button>
+          </div>
+          <FieldDescription id="files-hint">
+            Up to {UPLOAD_LIMITS.image.max} photos, {UPLOAD_LIMITS.audio.max} voice recording and{' '}
+            {UPLOAD_LIMITS.document.max} documents (PDF or Word). Do not include other people&apos;s
+            personal details.
+          </FieldDescription>
+          {files.length > 0 ? (
+            <ul className="flex flex-col gap-2">
+              {files.map((file, index) => (
+                <li
+                  key={`${file.name}-${index}`}
+                  className="flex items-center justify-between gap-2 rounded-md border bg-card px-3 py-1"
+                >
+                  <span className="min-w-0 truncate">
+                    {file.name}{' '}
+                    <span className="text-sm text-muted-foreground">({formatSize(file.size)})</span>
+                  </span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Remove ${file.name}`}
+                    onClick={() => setFiles(files.filter((_, i) => i !== index))}
+                  >
+                    <XIcon aria-hidden="true" />
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {errors.files ? <FieldError>{errors.files}</FieldError> : null}
+        </Field>
+
+        <LocationPicker
+          value={location}
+          onChange={(next) => {
+            setLocation(next)
+            setErrors((e) => ({ ...e, location: undefined }))
+          }}
+          error={errors.location}
+        />
+
+        <Button type="submit" size="lg" disabled={submitting}>
+          {submitting ? <Spinner aria-hidden="true" role="presentation" /> : null}
+          {submitting ? 'Sending…' : 'Send complaint'}
+        </Button>
+      </form>
+    </div>
+  )
+}
