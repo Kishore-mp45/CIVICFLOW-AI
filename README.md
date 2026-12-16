@@ -328,18 +328,6 @@ CIVICFLOW-AI/
 
 **Done:** authentication and access control, multimodal intake, GIS, hybrid retrieval, five-agent workflow, human review, work orders and feedback, dashboards, map, notifications, administration, and automated security, performance and browser checks.
 
-**Still open**
-
-- [ ] Evaluate the agents with a real Gemini or Claude model
-- [ ] Manual accessibility and screen review
-- [ ] Resolve or replace the ChromaDB advisories
-- [ ] Confirm municipal rules and data: departments, boundaries, policies, scoring, SLAs
-- [ ] Privacy and data retention decisions before using real citizen data
-- [ ] Deployment: HTTPS, hosting, backups and monitoring
-- [ ] Choose a licence
-
-Measured results and known limitations are in [docs/testing.md](docs/testing.md).
-
 ## 📄 Licence
 
 No licence has been chosen yet, so all rights are reserved by the project owner.
