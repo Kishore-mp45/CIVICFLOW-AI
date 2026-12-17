@@ -4,6 +4,7 @@ import pytest
 from pydantic import SecretStr
 
 from app.agents.base import policy_evidence_note
+from app.agents.prioritization.schema import FactorRatingOutput
 from app.core.config import get_settings
 from app.llm.client import MultiProviderLLMClient
 
@@ -20,3 +21,7 @@ def test_every_provider_uses_temperature_zero(model: str) -> None:
         update={"gemini_api_key": SecretStr("x"), "anthropic_api_key": SecretStr("x")}
     )
     assert MultiProviderLLMClient(settings)._build_chat_model(model).temperature == 0
+
+
+def test_a_rating_written_as_the_word_null_means_unknown() -> None:
+    assert FactorRatingOutput.model_validate({"rating": "null", "reason": "x"}).rating is None

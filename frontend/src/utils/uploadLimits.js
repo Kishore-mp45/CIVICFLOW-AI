@@ -16,6 +16,7 @@ export const UPLOAD_LIMITS = {
     label: 'recordings',
     max: 1,
     maxBytes: 25 * MB,
+    maxSeconds: 300,
     types: ['audio/mpeg', 'audio/wav', 'audio/x-wav', 'audio/mp4', 'audio/x-m4a', 'audio/webm'],
   },
   document: {

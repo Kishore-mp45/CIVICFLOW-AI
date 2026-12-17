@@ -16,6 +16,12 @@ class FactorRatingOutput(BaseModel):
     rating: FactorRatingLiteral | None
     reason: str
 
+    @field_validator("rating", mode="before")
+    @classmethod
+    def _null_as_text(cls, value: object) -> object:
+        """Smaller models sometimes write the word "null" for an unknown rating."""
+        return None if value == "null" else value
+
 
 class PrioritizationLLMOutput(BaseModel):
     """Structured output returned by the Prioritization Agent LLM call."""

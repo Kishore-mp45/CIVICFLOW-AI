@@ -114,3 +114,7 @@ threads than database connections.
 3. The manual screen and accessibility review (P11-T09, P11-T10).
 4. The partly covered acceptance criteria above.
 5. Agreed performance and AI quality targets (PC-17, PC-20).
+
+## Sample test on a public dataset
+
+`backend/scripts/evaluate_civic_dataset.py --dataset <folder>` runs 10 cases from the Kaggle *Civic Issues Multimodal Dataset* (CC BY-SA 4.0, not stored in this repository) through Sarvam and the five agents: 4 potholes and 4 garbage (in scope; the dataset has no drainage, streetlight or water leakage) and 2 from other categories (out of scope). Nothing is saved in the database; results go to `storage/evaluation/`. It spends Sarvam credit and about 46 Groq requests. It is a smoke test, not an accuracy measure.

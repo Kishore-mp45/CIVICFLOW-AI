@@ -1,4 +1,4 @@
-import { CircleAlertIcon, PaperclipIcon, XIcon } from 'lucide-react'
+import { CircleAlertIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
@@ -10,16 +10,47 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { Textarea } from '@/components/ui/textarea'
+import { AttachmentSection } from '@/features/complaints/AttachmentSection'
+import { VoiceRecorder } from '@/features/complaints/VoiceRecorder'
 import { usePageTitle } from '@/hooks/usePageTitle'
-import {
-  ACCEPT,
-  MAX_DESCRIPTION,
-  UPLOAD_LIMITS,
-  checkFiles,
-  formatSize,
-} from '@/utils/uploadLimits'
+import { MAX_DESCRIPTION, UPLOAD_LIMITS, checkFiles, kindOf } from '@/utils/uploadLimits'
 
 const SECTION = 'flex flex-col gap-5 rounded-2xl border bg-card p-5 shadow-card sm:p-6'
+const { image, audio, document: paper } = UPLOAD_LIMITS
+
+const ATTACHMENTS = [
+  {
+    kind: 'image',
+    id: 'photos',
+    title: 'Photos',
+    label: 'Photos of the problem (optional)',
+    buttonLabel: 'Add photos',
+    accept: '.jpg,.jpeg,.png,.webp',
+    multiple: true,
+    hint: `Up to ${image.max} photos (JPG, PNG or WebP). Do not include other people's faces or personal details.`,
+  },
+  {
+    kind: 'document',
+    id: 'documents',
+    title: 'Documents',
+    label: 'Supporting documents (optional)',
+    buttonLabel: 'Add documents',
+    accept: '.pdf,.docx,.txt,.md',
+    multiple: true,
+    hint: `Up to ${paper.max} documents (PDF, Word, TXT or MD). Do not include other people's personal details.`,
+  },
+  {
+    kind: 'audio',
+    id: 'recording',
+    title: 'Voice recording',
+    label: 'Say what is wrong (optional)',
+    buttonLabel: 'Add a recording file',
+    accept: '.mp3,.wav,.m4a,.webm',
+    multiple: false,
+    playable: true,
+    hint: `${audio.max} recording, up to ${audio.maxSeconds / 60} minutes. Record it now, or add a file (MP3, WAV, M4A or WebM).`,
+  },
+]
 
 /**
  * The form for reporting a problem. One idempotency key is kept for the whole attempt, so
@@ -29,7 +60,6 @@ export default function NewComplaintPage() {
   usePageTitle('Report a problem')
   const navigate = useNavigate()
   const attemptKey = useRef(crypto.randomUUID())
-  const inputRef = useRef(null)
 
   const [description, setDescription] = useState('')
   const [categoryId, setCategoryId] = useState('')
@@ -39,6 +69,7 @@ export default function NewComplaintPage() {
   const [errors, setErrors] = useState({})
   const [formError, setFormError] = useState(null)
   const [submitting, setSubmitting] = useState(false)
+  const [recording, setRecording] = useState(false)
 
   useEffect(() => {
     fetchCategories()
@@ -46,18 +77,24 @@ export default function NewComplaintPage() {
       .catch(() => setCategories([])) // the category is optional, so the form still works
   }, [])
 
-  function addFiles(event) {
-    const next = [...files, ...Array.from(event.target.files)]
-    event.target.value = ''
-    const problem = checkFiles(next)
-    if (problem) return setErrors((e) => ({ ...e, files: problem }))
+  function addFiles(kind, chosen) {
+    const next = [...files, ...chosen]
+    const problem = chosen.some((file) => kindOf(file) !== kind)
+      ? 'That file type does not belong here.'
+      : checkFiles(next)
+    if (problem) return setErrors((e) => ({ ...e, files: { kind, message: problem } }))
     setErrors((e) => ({ ...e, files: undefined, description: undefined }))
     setFiles(next)
+  }
+
+  function removeFile(file) {
+    setFiles((current) => current.filter((item) => item !== file))
   }
 
   async function handleSubmit(event) {
     event.preventDefault()
     setFormError(null)
+    if (recording) return setFormError('Stop the recording before sending.')
     const found = {}
     if (!description.trim() && files.length === 0) {
       found.description = 'Describe the problem, or add a photo, recording or document.'
@@ -88,7 +125,7 @@ export default function NewComplaintPage() {
       const fields = error.fields ?? {}
       setErrors({
         description: fields.description,
-        files: fields.files,
+        files: fields.files ? { kind: null, message: fields.files } : undefined,
         location: fields.location ?? fields.latitude ?? fields.longitude,
       })
       if (Object.keys(fields).length === 0) setFormError(error.message)
@@ -147,62 +184,31 @@ export default function NewComplaintPage() {
           />
         </div>
 
-        <div className={SECTION}>
-          <h2 className="text-lg">Photos and recordings</h2>
-          <Field data-invalid={errors.files ? true : undefined}>
-            <FieldLabel htmlFor="files">
-              Photos, a voice recording or a document (optional)
-            </FieldLabel>
-            <input
-              id="files"
-              ref={inputRef}
-              type="file"
-              multiple
-              accept={ACCEPT}
-              onChange={addFiles}
-              className="sr-only"
-              aria-describedby="files-hint"
-            />
-            <div>
-              <Button type="button" variant="outline" onClick={() => inputRef.current?.click()}>
-                <PaperclipIcon aria-hidden="true" data-icon="inline-start" />
-                Add files
-              </Button>
-            </div>
-            <FieldDescription id="files-hint">
-              Up to {UPLOAD_LIMITS.image.max} photos, {UPLOAD_LIMITS.audio.max} voice recording and{' '}
-              {UPLOAD_LIMITS.document.max} documents (PDF, Word, TXT or MD). Do not include other
-              people&apos;s personal details.
-            </FieldDescription>
-            {files.length > 0 ? (
-              <ul className="flex flex-col gap-2">
-                {files.map((file, index) => (
-                  <li
-                    key={`${file.name}-${index}`}
-                    className="flex items-center justify-between gap-2 rounded-md border bg-card px-3 py-1"
-                  >
-                    <span className="min-w-0 truncate">
-                      {file.name}{' '}
-                      <span className="text-sm text-muted-foreground">
-                        ({formatSize(file.size)})
-                      </span>
-                    </span>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      aria-label={`Remove ${file.name}`}
-                      onClick={() => setFiles(files.filter((_, i) => i !== index))}
-                    >
-                      <XIcon aria-hidden="true" />
-                    </Button>
-                  </li>
-                ))}
-              </ul>
+        {ATTACHMENTS.map(({ kind, ...section }) => (
+          <AttachmentSection
+            key={kind}
+            {...section}
+            files={files.filter((file) => kindOf(file) === kind)}
+            onAdd={(chosen) => addFiles(kind, chosen)}
+            onRemove={removeFile}
+            error={errors.files?.kind === kind ? errors.files.message : undefined}
+          >
+            {kind === 'audio' ? (
+              <VoiceRecorder
+                onRecorded={(file) => addFiles(kind, [file])}
+                onRecordingChange={setRecording}
+                disabled={files.some((file) => kindOf(file) === 'audio')}
+              />
             ) : null}
-            {errors.files ? <FieldError>{errors.files}</FieldError> : null}
-          </Field>
-        </div>
+          </AttachmentSection>
+        ))}
+
+        {errors.files && !errors.files.kind ? (
+          <Alert variant="danger" role="alert">
+            <CircleAlertIcon aria-hidden="true" />
+            <AlertDescription>{errors.files.message}</AlertDescription>
+          </Alert>
+        ) : null}
 
         <div className={SECTION}>
           <LocationPicker

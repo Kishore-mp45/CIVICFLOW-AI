@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -134,6 +134,60 @@ describe('report a problem form', () => {
       address_text: 'Market Road',
     })
     expect(key).toMatch(/^[0-9a-f-]{36}$/)
+  })
+
+  it('has separate inputs for photos, documents and the recording', async () => {
+    renderForm()
+    expect(screen.getByLabelText(/photos of the problem/i)).toHaveAttribute(
+      'accept',
+      '.jpg,.jpeg,.png,.webp',
+    )
+    const documents = screen.getByLabelText(/supporting documents/i)
+    expect(documents).toHaveAttribute('accept', '.pdf,.docx,.txt,.md')
+    await userEvent.upload(documents, new File(['x'], 'note.txt', { type: 'text/plain' }))
+    expect(screen.getByText('note.txt')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Remove note.txt' }))
+    expect(screen.queryByText('note.txt')).toBeNull()
+  })
+
+  it('records from the microphone and sends the recording', async () => {
+    const stopTrack = vi.fn()
+    class FakeRecorder {
+      static isTypeSupported = () => true
+      state = 'inactive'
+      start() {
+        this.state = 'recording'
+      }
+      stop() {
+        this.state = 'inactive'
+        this.ondataavailable({ data: new Blob(['sound']) })
+        this.onstop()
+      }
+    }
+    // jsdom cannot make playback links for files.
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:recording')
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    vi.stubGlobal('MediaRecorder', FakeRecorder)
+    vi.stubGlobal('navigator', {
+      mediaDevices: {
+        getUserMedia: vi.fn().mockResolvedValue({ getTracks: () => [{ stop: stopTrack }] }),
+      },
+    })
+    api.submitComplaint.mockResolvedValue({ id: 9 })
+    renderForm()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Record now' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Stop recording' }))
+    expect(screen.getByText(/^voice-.*\.webm$/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Record now' })).toBeDisabled()
+    expect(stopTrack).toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Place pin' }))
+    fireEvent.click(screen.getByRole('button', { name: /send complaint/i }))
+    expect(await screen.findByText('detail page')).toBeInTheDocument()
+    expect(api.submitComplaint.mock.calls[0][0].files[0].type).toBe('audio/webm')
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
   })
 
   it('shows the server message and retries with the same key', async () => {
