@@ -116,6 +116,8 @@ class Settings(BaseSettings):
     rate_limit_attempts_per_ip: int = Field(default=30, ge=1)
     # Each complaint spends paid and daily-limited AI calls.
     complaint_rate_limit_per_user: int = Field(default=10, ge=1)
+    # Citizen files are deleted this long after a complaint ends (scripts/apply_retention.py).
+    file_retention_days: int = Field(default=180, ge=1)
 
     @field_validator(
         "test_database_url",
@@ -135,6 +137,14 @@ class Settings(BaseSettings):
     def _storage_path_from_repo_root(cls, value: Path) -> Path:
         """A relative path in .env means "from the repository root", not from wherever we run."""
         return value if value.is_absolute() else REPO_ROOT / value
+
+    @field_validator("chroma_host")
+    @classmethod
+    def _chroma_stays_local(cls, value: str) -> str:
+        """ChromaDB has unpatched advisories, including code injection without login."""
+        if value.strip().lower() not in {"localhost", "127.0.0.1", "::1"}:
+            raise ValueError("CHROMA_HOST must be this machine (localhost) until ChromaDB is fixed")
+        return value.strip()
 
     @field_validator("log_level", mode="before")
     @classmethod

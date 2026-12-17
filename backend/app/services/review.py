@@ -66,13 +66,19 @@ from app.schemas.configuration import DuplicatesConfig, ScoringConfig
 from app.services import audit, configuration, lifecycle, scoring
 from app.services import work_order as work_order_service
 from app.services.configuration import ConfigurationMissingError
+from app.services.notification import create_notification
 from app.services.scoring import FactorRatingInput
 from app.support.files.storage import FileStorage, new_storage_key, sha256_hex
 from app.support.files.validation import IncomingFile, UploadProblemError, check_files
 from app.support.gis.coordinates import GeoPoint, InvalidCoordinateError
 from app.support.gis.jurisdiction import lookup_jurisdiction
 from app.support.gis.nearby import search_nearby_complaints
-from app.support.hitl import HAZARD_REASON, has_hazard_reason
+from app.support.hitl import (
+    HAZARD_REASON,
+    URGENT_REASON,
+    has_hazard_reason,
+    is_urgent,
+)
 
 _MAX_CITATION_EXCERPT_CHARS = 400
 _TITLE_MAX_LENGTH = 200
@@ -138,6 +144,39 @@ def _close_active_runs_and_open_items(
         req.status = "cancelled"
 
 
+def _looks_urgent(session: Session, complaint: Complaint, workflow_run_id: int | None) -> bool:
+    texts = [complaint.description]
+    if workflow_run_id is not None:
+        outputs = session.scalars(
+            select(AgentRun.output).where(
+                AgentRun.workflow_run_id == workflow_run_id,
+                AgentRun.agent == "complaint",
+                AgentRun.outcome == "ok",
+            )
+        )
+        for output in outputs:
+            if output:
+                texts.append(output.get("summary"))
+                texts.extend(output.get("hazard_indicators") or [])
+    return is_urgent(*texts)
+
+
+def _alert_staff(session: Session, complaint: Complaint) -> None:
+    """Tell every active staff member and Admin at once; one alert each per complaint."""
+    people = session.scalars(
+        select(User.id).where(User.role.in_(("staff", "admin")), User.is_active.is_(True))
+    )
+    for user_id in people:
+        create_notification(
+            session,
+            user_id=user_id,
+            complaint_id=complaint.id,
+            event_type="urgent_hazard",
+            message=f"URGENT: {complaint.reference} may involve danger to life. Review it now.",
+            dedupe_key=f"urgent:{complaint.id}:{user_id}",
+        )
+
+
 def open_review_task(
     session: Session,
     *,
@@ -171,6 +210,10 @@ def open_review_task(
     clean_reasons = list(
         dict.fromkeys(str(item).strip() for item in (reasons or []) if str(item).strip())
     )
+    urgent = _looks_urgent(session, complaint, workflow_run_id)
+    if urgent:
+        clean_reasons.insert(0, URGENT_REASON)
+
     task = ReviewTask(
         complaint_id=complaint_id,
         workflow_run_id=workflow_run_id,
@@ -215,6 +258,8 @@ def open_review_task(
             "reasons": clean_reasons,
         },
     )
+    if urgent:
+        _alert_staff(session, complaint)
     session.flush()
     if commit:
         session.commit()
@@ -327,7 +372,11 @@ def list_review_queue(
     if status_filter is not None and status_filter != "all":
         query = query.where(ReviewTask.status == status_filter)
 
-    hazard_rank = case((ReviewTask.reasons.contains([HAZARD_REASON]), 0), else_=1)
+    hazard_rank = case(
+        (ReviewTask.reasons.contains([URGENT_REASON]), 0),
+        (ReviewTask.reasons.contains([HAZARD_REASON]), 1),
+        else_=2,
+    )
     query = query.order_by(
         hazard_rank.asc(),
         ReviewTask.created_at.asc(),

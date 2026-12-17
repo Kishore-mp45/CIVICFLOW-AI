@@ -90,6 +90,13 @@ Confirmed by the project owner on 2026-12-16:
 - **Login cookie and CSRF design:** implemented as decided; see `docs/security.md`.
 - **Deployment and container setup:** deferred.
 
+Confirmed by the project owner on 2026-12-17 (safety and privacy):
+
+- **File retention:** 180 days after a complaint is finished.
+- **ChromaDB advisories:** accepted for development with local-only access; revisit when a fixed version ships.
+- **Emergencies:** urgent hazards alert staff; no emergency number is shown to citizens.
+- **Malware scanning:** not for now.
+
 ### Pending confirmation
 
 Do not choose these silently. When work reaches one, recommend an option and ask. Once decided, record it here.

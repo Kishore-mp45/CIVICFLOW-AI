@@ -1,6 +1,6 @@
 """Complaint submission, the lifecycle, the job queue and the worker (Phase 5, backend)."""
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import cv2
@@ -19,13 +19,14 @@ from app.db.models import (
     ComplaintFile,
     FileExtraction,
     Job,
+    Notification,
     ReviewTask,
 )
 from app.jobs import queue
 from app.main import create_app
 from app.processing.pipeline import build_unified_input
 from app.processing.sarvam_client import SarvamRateLimitedError, SarvamRejectedError
-from app.services import lifecycle
+from app.services import lifecycle, retention, review
 from app.support.files.storage import LocalFileStorage
 from app.worker import Worker, cleanup_orphan_files
 from tests.conftest import csrf, make_department, make_user, sign_in
@@ -34,7 +35,12 @@ from tests.fakes import FakeSarvam
 
 pytestmark = pytest.mark.integration
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
-FORM = {"description": "Big pothole near the market", "latitude": "20.15", "longitude": "78.05"}
+FORM = {
+    "description": "Big pothole near the market",
+    "latitude": "20.15",
+    "longitude": "78.05",
+    "privacy_consent": "true",
+}
 
 
 def jpeg() -> bytes:
@@ -74,6 +80,39 @@ def submit(api: TestClient, key: str = "key-12345678", files=None, **overrides):
         files=files or [],
         headers={**csrf(api), "Idempotency-Key": key},
     )
+
+
+class TestSafetyAndPrivacy:
+    def test_nothing_is_saved_without_consent(self, api, db, citizen) -> None:
+        response = submit(api, privacy_consent="false")
+        assert response.status_code == 422 and response.json()["fields"]["privacy_consent"]
+        assert db.scalars(select(Complaint)).all() == []
+
+    def test_danger_to_life_alerts_staff_once(self, db) -> None:
+        owner = make_user(db, "owner@example.com")
+        make_user(db, "watch@example.com", role="staff")
+        complaint = make_complaint(
+            db, owner, description="Live wire on the road", status="PROCESSING"
+        )
+        for _ in range(2):
+            task = review.open_review_task(db, complaint_id=complaint.id, dedupe_key="urgent-test")
+        assert task.reasons[0] == "urgent_hazard"
+        alert = db.scalars(
+            select(Notification).where(Notification.event_type == "urgent_hazard")
+        ).one()
+        assert alert.event_type == "urgent_hazard" and complaint.reference in alert.message
+
+    def test_old_files_are_deleted_only_after_the_retention_period(
+        self, api, db, citizen, storage
+    ) -> None:
+        body = submit(api, files=[("files", ("hole.jpg", jpeg(), "image/jpeg"))]).json()
+        db.execute(update(Complaint).values(status="CLOSED"))
+        assert retention.expired_files(db, storage, 180) == []
+        later = datetime.now(UTC) + timedelta(days=181)
+        due = retention.expired_files(db, storage, 180, now=later)
+        assert retention.delete_files(db, storage, due) == 1
+        assert list(storage.keys()) == []
+        assert api.get(f"/api/v1/files/{body['files'][0]['id']}").status_code == 404
 
 
 class TestSubmission:

@@ -109,8 +109,8 @@ threads than database connections.
 ## Still open
 
 1. An LLM key: AI evaluation (P12-T03), AC-03, AC-18 and NFR-09.
-2. An owner decision on the ChromaDB advisories: accept with local-only access until fixed, or
-   change the vector store.
+2. ~~An owner decision on the ChromaDB advisories~~ Decided 2026-12-17: accepted for development
+   with local-only access (`CHROMA_HOST` is enforced). Revisit before deployment.
 3. The manual screen and accessibility review (P11-T09, P11-T10).
 4. The partly covered acceptance criteria above.
 5. Agreed performance and AI quality targets (PC-17, PC-20).

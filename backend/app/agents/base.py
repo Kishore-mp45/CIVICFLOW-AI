@@ -24,11 +24,27 @@ T = TypeVar("T", bound=BaseModel)
 
 EMAIL_PLACEHOLDER = "[REDACTED_EMAIL]"
 PHONE_PLACEHOLDER = "[REDACTED_PHONE]"
+ID_PLACEHOLDER = "[REDACTED_ID]"
+VEHICLE_PLACEHOLDER = "[REDACTED_VEHICLE]"
+
+# Aadhaar written in groups of four (unbroken runs are caught as phone numbers), and PAN.
+_ID_RE = re.compile(r"(?<![+\d])\b\d{4}[ -]\d{4}[ -]\d{4}\b(?![ -]?\d)|\b[A-Z]{5}\d{4}[A-Z]\b")
+_STATES = (
+    "AN|AP|AR|AS|BR|CG|CH|DD|DL|DN|GA|GJ|HP|HR|JH|JK|KA|KL|LA|LD|MH|ML|MN|MP|MZ|NL|OD|OR|PB|PY"
+    "|RJ|SK|TN|TR|TS|UK|UP|WB"
+)
+# Indian number plates. Spaced forms must be in capitals, so "as 12 of 2025" is left alone.
+_PLATE_RE = re.compile(
+    rf"\b(?:(?:{_STATES})[ -]?\d{{1,2}}[ -]?[A-Z]{{1,3}}[ -]?\d{{4}}"
+    rf"|(?i:(?:{_STATES})\d{{2}}[a-z]{{1,3}}\d{{4}})"
+    r"|\d{2}[ -]?BH[ -]?\d{4}[ -]?[A-Z]{1,2})\b"
+)
+_URL_RE = re.compile(r"(?:https?://|\bwww\.)\S+", flags=re.IGNORECASE)
 
 _EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 _DATE_LIKE_RE = re.compile(r"^(?:\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]\d{2,4})$")
 _PHONE_RE = re.compile(
-    r"(?<!\w)(?<!\d\.)"
+    r"(?<!\w)(?<!\d\.)(?<!WO-)(?<!CF-)"  # our own reference numbers
     r"(?:"
     r"\+\d{1,3}[\s-]?(?:\(\d{1,5}\)[\s-]?|\d{1,5}[\s-]?){1,4}\d{2,10}"
     r"|"
@@ -64,10 +80,12 @@ def _replace_phone(match: re.Match[str]) -> str:
 
 
 def mask_pii(text: str) -> str:
-    """Mask email addresses and phone numbers before text is placed in an LLM prompt."""
+    """Mask emails, phone, Aadhaar, PAN and vehicle numbers before text reaches an LLM."""
     if not text:
         return text
     masked = _EMAIL_RE.sub(EMAIL_PLACEHOLDER, text)
+    masked = _PLATE_RE.sub(VEHICLE_PLACEHOLDER, masked)
+    masked = _ID_RE.sub(ID_PLACEHOLDER, masked)
     return _PHONE_RE.sub(_replace_phone, masked)
 
 
@@ -188,6 +206,8 @@ def run_agent_with_retry(
             validated = payload if isinstance(payload, schema) else schema.model_validate(payload)
             if _COORDINATE_PAIR_RE.search(validated.model_dump_json()):
                 raise ValueError("Agent output must not contain geographic coordinates.")
+            if _URL_RE.search(validated.model_dump_json()):
+                raise ValueError("Agent output must not contain web links.")
             if validator is not None:
                 checked = validator(validated)
                 if isinstance(checked, schema):

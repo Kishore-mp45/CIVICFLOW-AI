@@ -26,6 +26,7 @@ test('a citizen records on the spot and sends it', async ({ page }) => {
   await page.getByLabel('Latitude').fill('20.05')
   await page.getByLabel('Longitude').fill('78.05')
   await page.getByLabel('Longitude').press('Enter')
+  await page.getByRole('checkbox', { name: /I agree/ }).check()
   await page.getByRole('button', { name: 'Send complaint' }).click()
   await expect(page).toHaveURL(/\/citizen\/complaints\/\d+/)
   await expect(page.getByText(/voice-.*\.webm/).first()).toBeVisible()

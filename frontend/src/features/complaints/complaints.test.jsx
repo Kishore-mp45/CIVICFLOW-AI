@@ -121,6 +121,7 @@ describe('report a problem form', () => {
       screen.getByLabelText(/what is the problem/i),
       'Big pothole near the market',
     )
+    await userEvent.click(screen.getByRole('checkbox', { name: /i agree/i }))
     await userEvent.click(screen.getByRole('button', { name: 'Place pin' }))
     await userEvent.click(screen.getByRole('button', { name: /send complaint/i }))
 
@@ -128,6 +129,7 @@ describe('report a problem form', () => {
     const [payload, key] = api.submitComplaint.mock.calls[0]
     expect(payload.fields).toMatchObject({
       description: 'Big pothole near the market',
+      privacy_consent: 'true',
       latitude: 20.15,
       longitude: 78.05,
       location_source: 'map_pin',
@@ -182,6 +184,7 @@ describe('report a problem form', () => {
     expect(screen.getByRole('button', { name: 'Record now' })).toBeDisabled()
     expect(stopTrack).toHaveBeenCalled()
 
+    fireEvent.click(screen.getByRole('checkbox', { name: /i agree/i }))
     fireEvent.click(screen.getByRole('button', { name: 'Place pin' }))
     fireEvent.click(screen.getByRole('button', { name: /send complaint/i }))
     expect(await screen.findByText('detail page')).toBeInTheDocument()
@@ -198,6 +201,7 @@ describe('report a problem form', () => {
       .mockResolvedValueOnce({ id: 8 })
     renderForm()
     await userEvent.type(screen.getByLabelText(/what is the problem/i), 'Leak')
+    await userEvent.click(screen.getByRole('checkbox', { name: /i agree/i }))
     await userEvent.click(screen.getByRole('button', { name: 'Place pin' }))
     await userEvent.click(screen.getByRole('button', { name: /send complaint/i }))
     expect(await screen.findByText('x.jpg is empty.')).toBeInTheDocument()

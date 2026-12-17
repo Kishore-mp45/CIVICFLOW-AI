@@ -70,6 +70,7 @@ export default function NewComplaintPage() {
   const [formError, setFormError] = useState(null)
   const [submitting, setSubmitting] = useState(false)
   const [recording, setRecording] = useState(false)
+  const [consent, setConsent] = useState(false)
 
   useEffect(() => {
     fetchCategories()
@@ -100,6 +101,7 @@ export default function NewComplaintPage() {
       found.description = 'Describe the problem, or add a photo, recording or document.'
     }
     if (!location) found.location = 'Place the pin on the map to show where the problem is.'
+    if (!consent) found.consent = 'Agree to the privacy notice before sending.'
     setErrors(found)
     if (Object.keys(found).length > 0) return
 
@@ -115,6 +117,7 @@ export default function NewComplaintPage() {
             location_accuracy_m: location.accuracy,
             address_text: location.addressText?.trim() || '',
             suggested_category_id: categoryId,
+            privacy_consent: 'true',
           },
           files,
         },
@@ -127,6 +130,7 @@ export default function NewComplaintPage() {
         description: fields.description,
         files: fields.files ? { kind: null, message: fields.files } : undefined,
         location: fields.location ?? fields.latitude ?? fields.longitude,
+        consent: fields.privacy_consent,
       })
       if (Object.keys(fields).length === 0) setFormError(error.message)
     } finally {
@@ -219,6 +223,33 @@ export default function NewComplaintPage() {
             }}
             error={errors.location}
           />
+        </div>
+
+        <div className={SECTION}>
+          <h2 className="text-lg">Your privacy</h2>
+          <p id="privacy-notice" className="text-sm text-muted-foreground">
+            Outside AI services process what you send: Sarvam reads speech, documents and photos,
+            and Groq reads the text. The location may be looked up on OpenStreetMap services.
+            Municipal staff see your complaint. Attached files are due to be deleted 180 days after
+            it is finished.
+          </p>
+          <Field data-invalid={errors.consent ? true : undefined}>
+            <label className="flex min-h-11 items-center gap-3">
+              <input
+                type="checkbox"
+                className="size-5 accent-primary"
+                checked={consent}
+                onChange={(event) => {
+                  setConsent(event.target.checked)
+                  setErrors((e) => ({ ...e, consent: undefined }))
+                }}
+                aria-describedby="privacy-notice"
+                aria-invalid={errors.consent ? true : undefined}
+              />
+              I agree to this use of my complaint.
+            </label>
+            {errors.consent ? <FieldError>{errors.consent}</FieldError> : null}
+          </Field>
         </div>
 
         <Button type="submit" size="lg" disabled={submitting}>

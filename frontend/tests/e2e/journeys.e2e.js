@@ -28,6 +28,7 @@ test('a complaint goes from submission to a rated, closed complaint', async ({ b
   await citizen.getByLabel('Latitude').fill('20.05')
   await citizen.getByLabel('Longitude').fill('78.05')
   await citizen.getByLabel('Longitude').press('Enter')
+  await citizen.getByRole('checkbox', { name: /I agree/ }).check()
   await citizen.getByRole('button', { name: 'Send complaint' }).click()
   await expect(citizen).toHaveURL(/\/citizen\/complaints\/\d+/)
   const complaintUrl = citizen.url()

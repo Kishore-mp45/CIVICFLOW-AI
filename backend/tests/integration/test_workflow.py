@@ -104,7 +104,7 @@ def test_approval_creates_exactly_one_work_order_and_old_jobs_cannot_approve(db:
     case.decide("approve")
     case.resume(first, hazard)
     second = case.open_task()
-    assert second.reasons == ["pilot_approval"]
+    assert second.reasons == ["urgent_hazard", "pilot_approval"]  # still urgent until assigned
 
     # The first decision's job runs again after a restart: it must not answer the new review.
     case.resume(first, hazard)

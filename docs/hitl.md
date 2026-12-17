@@ -14,7 +14,7 @@ When a complaint is in `PROCESSING` or `NEEDS_INFO`, opening a review task trans
 
 Defined in `backend/app/support/hitl/__init__.py` and `backend/app/workflow/routing.py`:
 
-- **Safety & pilot triggers**: `possible_hazard`, `pilot_approval` / `pilot_review_all`
+- **Safety & pilot triggers**: `urgent_hazard` (words describing danger to life; also alerts staff in the app), `possible_hazard`, `pilot_approval` / `pilot_review_all`
 - **Classification & verification triggers**: `other_or_multiple_issues` / `other_category` / `possible_multiple_issues`, `contradiction` / `contradictions`, `possible_duplicate`, `location_problem` / `jurisdiction_outside` / `jurisdiction_unclear`, `details_still_missing`
 - **Scoring & routing triggers**: `missing_factor`, `no_or_multiple_departments` / `no_department_match`, `low_confidence`
 - **Processing & operational triggers**: `no_usable_content`, `processing_failed`, `agent_failure`, `workflow_error`, `work_order_returned`, `reopen_requested`
@@ -25,7 +25,7 @@ Defined in `backend/app/support/hitl/__init__.py` and `backend/app/workflow/rout
 
 Implemented in `backend/app/services/review.py` and exposed at `/api/v1/reviews`:
 
-- **Hazard-first ordering (`list_review_queue`)**: Tasks whose `reasons` array contains `"possible_hazard"` are ranked first (`0`), followed by all other tasks (`1`), then ordered oldest-first by `(created_at ASC, id ASC)`.
+- **Hazard-first ordering (`list_review_queue`)**: tasks with `urgent_hazard` come first (`0`), then `possible_hazard` (`1`), then all others (`2`), each ordered oldest-first by `(created_at ASC, id ASC)`.
 - **Queue enrichment (`enrich_review_queue`)**: Batch-loads complaint reference, status, description, category, and priority level without N+1 queries.
 - **Duplicate suggestions**: the Verification Agent's possible duplicates are stored as `pending` `duplicate_candidates` when the review opens.
 - **Full review context (`get_review_detail`)**: Returns:

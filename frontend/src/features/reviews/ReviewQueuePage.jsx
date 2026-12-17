@@ -35,6 +35,7 @@ const TONE_CLASSES = {
 }
 
 const REASON_LABELS = {
+  urgent_hazard: 'Urgent: danger to life',
   possible_hazard: 'Possible hazard',
   low_confidence: 'Low AI confidence',
   possible_duplicate: 'Possible duplicate',
@@ -98,7 +99,7 @@ function ReasonBadges({ task }) {
         </Badge>
       ) : null}
       {reasons.map((reason) => {
-        const isHazardReason = reason === 'possible_hazard'
+        const isHazardReason = reason.endsWith('_hazard')
         return (
           <Badge
             key={reason}

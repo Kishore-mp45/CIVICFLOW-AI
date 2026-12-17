@@ -105,6 +105,7 @@ def main() -> None:
         "latitude": "20.05",
         "longitude": "78.05",
         "location_source": "map_pin",
+        "privacy_consent": "true",
     }
     run("submission", citizen, 1, 20, method="POST", url="/complaints", data=form)
     run("submission", citizen, 25, 100, method="POST", url="/complaints", data=form)

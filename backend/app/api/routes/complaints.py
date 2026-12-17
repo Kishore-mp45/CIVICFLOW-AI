@@ -157,6 +157,7 @@ def submit(
     address_text: Annotated[str | None, Form()] = None,
     suggested_category_id: Annotated[int | None, Form()] = None,
     files: Annotated[list[UploadFile] | None, File()] = None,
+    privacy_consent: Annotated[bool, Form()] = False,
 ) -> ComplaintOut:
     """Send a new complaint. Processing happens afterwards, so this answers straight away."""
     if idempotency_key is None or not _KEY.match(idempotency_key):
@@ -165,6 +166,10 @@ def submit(
         )
     if latitude is None or longitude is None:
         raise ValidationFailedError(fields={"location": "Choose a location on the map."})
+    if not privacy_consent:
+        raise ValidationFailedError(
+            fields={"privacy_consent": "Agree to the privacy notice before sending."}
+        )
 
     _, checked = _read_and_check_files(files, settings)
 
@@ -303,10 +308,14 @@ def download_file(file_id: int, db: DbSession, storage: Storage, access: View) -
     file = repo.get_file(db, access.context, file_id)
     if file is None:
         raise NotFoundError("That file does not exist.")
+    try:
+        content = storage.open(file.storage_key)
+    except FileNotFoundError as missing:
+        raise NotFoundError("That file was removed after the retention period.") from missing
     safe_name = quote(file.original_name)
     disposition = "inline" if file.media_kind == "image" else "attachment"
     return StreamingResponse(
-        storage.open(file.storage_key),
+        content,
         media_type=file.content_type,
         headers={
             "Content-Disposition": f"{disposition}; filename*=UTF-8''{safe_name}",

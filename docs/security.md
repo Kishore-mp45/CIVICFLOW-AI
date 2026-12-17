@@ -116,10 +116,21 @@ Login, registration and reset are rate limited per address and, for login, per a
 | Domain checks | Category, department, duplicate and citation IDs must be ones the system supplied; coordinates in output are rejected |
 | Retries and fallback | At most 2 retries, then human review |
 | Prompt injection | Complaint text, files and policy passages are fenced as untrusted data; the model cannot call tools |
-| Privacy | Email addresses and phone numbers are masked. Vehicle number plates are **not** masked |
+| Privacy | Email addresses, phone, Aadhaar, PAN and Indian vehicle numbers are masked before text reaches the agents' model. Names, faces, addresses and the original files sent to Sarvam are **not** masked |
 | Deterministic decisions | Python computes the priority score and level; departments come from the database and must be active |
 | Uploads | Type judged by content, with size, count, duration and page limits; active content and macros refused |
 | Abuse limits | 10 complaints per citizen per 15 minutes (`COMPLAINT_RATE_LIMIT_PER_USER`); sign-in and registration are also limited |
 | Human control | Low confidence, hazards, gaps and every work order (pilot) go to a person |
+| Policy sources | Only active, indexed versions are searched and cited; a citation must be a passage that was retrieved; a policy withdrawn before approval is left off the work order |
+| Tool permissions | A test fails if agent code imports status, work order, account or file services, runs code or programs, or gives the model tools. This checks the source code; it is not a runtime sandbox |
+| Output | Coordinates and web links are refused |
 
 Not in place: malware scanning of uploads, and any check that the wording of a generated work order is factually supported.
+
+## Emergencies, privacy, retention and ChromaDB (2026-12-17)
+
+- **Urgent hazards:** words describing danger to life (live or fallen wires, sparking, gas leak, fire, open manhole, collapse, drowning) in the description or in the Complaint Agent's English summary mark the review `urgent_hazard`, put it first in the queue and alert all staff and Admins in the application. This happens when the worker opens the review, not at submission. The word list is a sample (`PC-07` is still open). No emergency number is shown to citizens, by the owner's choice.
+- **Consent:** the report form shows a privacy notice; the API refuses a complaint without `privacy_consent`, and the audit trail records the notice version. The notice wording is not legally reviewed (`PC-16`).
+- **Retention:** `uv run python scripts/apply_retention.py` lists citizen files of finished complaints older than `FILE_RETENTION_DAYS` (180); `--apply` deletes them and the text read from them. It does not run by itself. Descriptions, completion photos and workflow checkpoints are kept.
+- **ChromaDB:** the application only accepts a server on this machine (`CHROMA_HOST`). Also start the server with `--host 127.0.0.1`; the application cannot check that.
+- **Malware scanning:** not implemented, by the owner's choice.

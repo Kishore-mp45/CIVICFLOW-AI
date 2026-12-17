@@ -19,7 +19,7 @@ from app.core.logging import request_id_var
 from app.db.models import Category, Complaint, ComplaintFile, User
 from app.jobs import queue
 from app.processing.text import normalize_text
-from app.services import lifecycle, rate_limit
+from app.services import audit, lifecycle, rate_limit
 from app.support.files.storage import FileStorage, new_storage_key, sha256_hex
 from app.support.files.validation import CheckedFile
 
@@ -60,6 +60,9 @@ def validate_new_complaint(
     if fields:
         raise ValidationFailedError(fields=fields)
     return description
+
+
+PRIVACY_NOTICE_VERSION = "2026-12-17"
 
 
 def submit_complaint(
@@ -119,6 +122,14 @@ def submit_complaint(
             row.complaint_id = complaint.id
             session.add(row)
         lifecycle.record_created(session, complaint, citizen)
+        audit.record(
+            session,
+            action="complaint.privacy_consent",
+            entity_type="complaint",
+            entity_id=complaint.id,
+            actor=citizen,
+            after={"notice_version": PRIVACY_NOTICE_VERSION},
+        )
         queue.enqueue(
             session,
             "process_complaint",

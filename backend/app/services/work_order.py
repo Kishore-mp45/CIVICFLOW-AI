@@ -198,7 +198,16 @@ def create_work_order_from_run(
     if cited_chunk_ids:
         unique_ids = list(dict.fromkeys(int(cid) for cid in cited_chunk_ids))
         valid_ids = set(
-            session.scalars(select(PolicyChunk.id).where(PolicyChunk.id.in_(unique_ids))).all()
+            session.scalars(
+                select(PolicyChunk.id)
+                .join(PolicyVersion, PolicyChunk.version_id == PolicyVersion.id)
+                # A policy withdrawn while the complaint waited for review is not cited.
+                .where(
+                    PolicyChunk.id.in_(unique_ids),
+                    PolicyVersion.is_active.is_(True),
+                    PolicyVersion.status == "indexed",
+                )
+            ).all()
         )
         for chunk_id in unique_ids:
             if chunk_id in valid_ids:

@@ -2,13 +2,37 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 from datetime import datetime
 from typing import Any
 
 HAZARD_REASON = "possible_hazard"
+URGENT_REASON = "urgent_hazard"
+
+# Danger to life that should not wait in a queue. Deliberately narrow: an ordinary pothole is a
+# hazard, not an emergency. English only; other languages are matched through the agent's English
+# summary and hazard list. Sample list, not confirmed by the municipality (PC-07).
+_URGENT = re.compile(
+    r"\b(?:(?:live|exposed|dangling|fallen|snapped)(?: electric(?:al)?)? "
+    r"(?:wires?|cables?|conductors?)"
+    r"|(?:wires?|cables?|power ?lines?) (?:are |is |have |has )?"
+    r"(?:down|hanging|fallen|exposed|dangling)"
+    r"|electrocut\w*|electric(?:al)? shock|spark(?:s|ing)|gas leak\w*|leaking gas"
+    r"|on fire|caught fire|fire hazard|(?:open|missing) manhole(?: cover)?|drown\w*"
+    r"|(?:building|wall|roof|bridge) (?:has )?collaps\w*"
+    r"|collaps(?:ed|ing) (?:building|wall|roof|bridge))\b",
+    flags=re.IGNORECASE,
+)
+
+
+def is_urgent(*texts: str | None) -> bool:
+    """True if any text describes an immediate danger to life."""
+    return any(_URGENT.search(text) for text in texts if text)
+
 
 REVIEW_REASON_LABELS: dict[str, str] = {
+    "urgent_hazard": "Urgent: danger to life",
     "possible_hazard": "Possible immediate hazard",
     "other_category": "Classified as Other",
     "possible_multiple_issues": "Multiple issues in one complaint",
@@ -31,7 +55,7 @@ def has_hazard_reason(reasons: Sequence[str] | None) -> bool:
     """Return True if the review task carries the ``possible_hazard`` flag."""
     if not reasons:
         return False
-    return HAZARD_REASON in reasons
+    return HAZARD_REASON in reasons or URGENT_REASON in reasons
 
 
 def make_decision_record(

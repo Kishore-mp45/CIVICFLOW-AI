@@ -61,6 +61,7 @@ const PRIORITY_TONES = {
 }
 
 const REASON_LABELS = {
+  urgent_hazard: 'Urgent: danger to life',
   possible_hazard: 'Possible hazard',
   low_confidence: 'Low AI confidence',
   possible_duplicate: 'Possible duplicate',
@@ -903,7 +904,7 @@ export default function ReviewDetailPage() {
               <Badge
                 key={reasonCode}
                 className={
-                  reasonCode === 'possible_hazard' ? TONE_CLASSES.danger : TONE_CLASSES.warning
+                  reasonCode.endsWith('_hazard') ? TONE_CLASSES.danger : TONE_CLASSES.warning
                 }
               >
                 {REASON_LABELS[reasonCode] ?? formatCode(reasonCode)}
