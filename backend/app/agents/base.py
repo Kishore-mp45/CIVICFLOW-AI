@@ -102,6 +102,15 @@ def fence_untrusted(
     )
 
 
+def policy_evidence_note(cited: bool, retrieval_error: str | None) -> str:
+    """The line added to an agent's text when no policy passage backs it (EC-16)."""
+    if cited:
+        return ""
+    if retrieval_error:
+        return " Policy search was unavailable, so no municipal policy was checked."
+    return " No supporting municipal policy was found."
+
+
 def run_agent_with_retry(
     *,
     agent: str,

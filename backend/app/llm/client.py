@@ -194,6 +194,7 @@ class MultiProviderLLMClient:
             return ChatGoogleGenerativeAI(
                 model=raw_model,
                 google_api_key=api_key,
+                temperature=0,
                 timeout=timeout,
                 max_retries=1,  # 1 disables SDK retries so agent retry logging tracks every try.
             )
@@ -203,6 +204,7 @@ class MultiProviderLLMClient:
             return ChatAnthropic(
                 model=raw_model,
                 anthropic_api_key=api_key,
+                temperature=0,
                 default_request_timeout=timeout,
                 max_retries=0,
             )

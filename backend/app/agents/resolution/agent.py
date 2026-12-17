@@ -8,7 +8,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.agents.base import mask_pii, run_agent_with_retry
+from app.agents.base import mask_pii, policy_evidence_note, run_agent_with_retry
 from app.agents.resolution.prompt import PROMPT_VERSION, SYSTEM_PROMPT, build_user_prompt
 from app.agents.resolution.schema import RecommendedAction, ResolutionAgentOutput
 from app.agents.resolution.tools import (
@@ -248,6 +248,9 @@ def run_resolution_agent(
                 seen_citations.add(cid)
                 deduped_citations.append(cid)
 
+        if not output.recommended_actions:
+            raise ValueError("recommended_actions must contain at least one action (FR-37).")
+
         # Ensure every recommended action remains explicitly labelled as AI-suggested (BR-07).
         normalized_actions = [
             RecommendedAction(action=item.action, is_ai_suggested=True)
@@ -291,7 +294,8 @@ def run_resolution_agent(
     citations = [_build_citation_record(passages_by_id[cid]) for cid in validated.cited_chunk_ids]
     work_order_draft: dict[str, Any] = {
         "title": validated.title,
-        "summary": validated.summary,
+        "summary": validated.summary
+        + policy_evidence_note(bool(validated.cited_chunk_ids), retrieval_error),
         "recommended_actions": [
             {
                 "action": item.action,

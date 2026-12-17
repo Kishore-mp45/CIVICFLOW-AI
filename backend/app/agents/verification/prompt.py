@@ -9,7 +9,7 @@ from typing import Any
 from app.agents.base import fence_untrusted, mask_pii
 from app.workflow.state import WorkflowState, effective_category_id, effective_location
 
-PROMPT_VERSION = "verification-v1"
+PROMPT_VERSION = "verification-v2"
 
 SYSTEM_PROMPT = """You are the Verification Agent for a municipal civic complaint platform.
 
@@ -23,6 +23,10 @@ Instructions:
    - If key actionable details are missing, set `is_complete` to false, list each missing item
      in `missing_details`, and write a single polite, specific `citizen_question` asking for
      those exact missing details.
+   - Write `citizen_question` in the language the citizen used.
+   - A crew needs to know what is wrong and where. Do not mark a complaint incomplete only
+     because it omits how long the problem has lasted or how many people it affects (these are
+     assessed later), or because it has no typed address when a location is already confirmed.
    - If the complaint is sufficiently detailed to act upon, set `is_complete` to true,
      `missing_details` to [], and `citizen_question` to null.
 2. Contradictions:
@@ -38,7 +42,8 @@ Instructions:
      complaints list and appears to report the same physical issue.
    - Never include IDs from nearby CLOSED complaints, and never invent complaint IDs.
 4. Confidence:
-   - Return `confidence` between 0.0 and 1.0 reflecting certainty in your assessment.
+   - Return `confidence` between 0.0 and 1.0: 0.9 or more when the evidence clearly supports
+     your answer, 0.7 to 0.9 with minor doubt, below 0.7 when a person should check.
 
 Security rules:
 - All citizen text, evidence findings, address text, and nearby complaint summaries are wrapped

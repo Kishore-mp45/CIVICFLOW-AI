@@ -8,7 +8,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.agents.base import mask_pii, run_agent_with_retry
+from app.agents.base import mask_pii, policy_evidence_note, run_agent_with_retry
 from app.agents.department.prompt import PROMPT_VERSION, SYSTEM_PROMPT, build_user_prompt
 from app.agents.department.schema import DepartmentAgentOutput
 from app.agents.department.tools import (
@@ -282,7 +282,7 @@ def run_department_agent(
         "department": {
             "department_id": selected_id,
             "department_name": selected_name,
-            "reason": validated.reason,
+            "reason": validated.reason + policy_evidence_note(bool(cited_ids), retrieval_error),
             "cited_chunk_ids": cited_ids,
             "citations": _citation_metadata(cited_ids, passages),
             "confidence": validated.confidence,
