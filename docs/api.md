@@ -212,6 +212,7 @@ All `/geo/*` endpoints require an authenticated session.
 | `GET /work-orders/{work_order_id}` | Scoped detail with complaint info, original/completion files, notes, citations, and priority assessment. Staff and Admin also get `available_departments`. |
 | `POST /work-orders/{work_order_id}/start` | Officer only (`OPEN -> IN_PROGRESS`, complaint `ASSIGNED -> IN_PROGRESS`). |
 | `POST /work-orders/{work_order_id}/notes` | Add `internal` or `public` work order note. |
+| `POST /work-orders/{work_order_id}/inspection` | Officer only, own department, open or in-progress work order. Body `{ ratings: { factor: "none"/"low"/"medium"/"high" } }`; only unknown factors are accepted; recalculates priority and writes an audit entry. |
 | `POST /work-orders/{work_order_id}/complete` | Officer only. Multipart `resolution_note` (required) + optional `photo` (`purpose="completion_evidence"`). |
 | `POST /work-orders/{work_order_id}/return` | Officer only. Body `{ reason }`; cancels work order and opens staff review. |
 | `POST /complaints/{complaint_id}/close` | Citizen owner, Staff, or Admin (`RESOLVED -> CLOSED`); any other status returns 409. |

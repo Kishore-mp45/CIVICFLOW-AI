@@ -39,7 +39,10 @@ WEBP = FileType("image", "image/webp", ".webp")
 MP3 = FileType("audio", "audio/mpeg", ".mp3")
 WAV = FileType("audio", "audio/wav", ".wav")
 M4A = FileType("audio", "audio/mp4", ".m4a")
+WEBM = FileType("audio", "audio/webm", ".webm")
 PDF = FileType("document", "application/pdf", ".pdf")
+TXT = FileType("document", "text/plain", ".txt")
+MD = FileType("document", "text/markdown", ".md")
 DOCX = FileType(
     "document",
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -55,10 +58,14 @@ _EXTENSIONS = {
     ".mp3": MP3,
     ".wav": WAV,
     ".m4a": M4A,
+    ".webm": WEBM,
+    ".txt": TXT,
+    ".md": MD,
     ".pdf": PDF,
     ".docx": DOCX,
 }
 _ACTIVE_PDF = re.compile(rb"/(JavaScript|JS|Launch|EmbeddedFile)\b")
+_VIDEO_CODEC = re.compile(rb"V_(VP8|VP9|AV1|MPEG4|MPEGH|MPEG2)")
 MAX_DOCX_UNPACKED = 100 * 1024 * 1024
 
 
@@ -91,11 +98,25 @@ def sniff(data: bytes) -> FileType | None:
         return MP3
     if data[4:8] == b"ftyp":
         return M4A
+    if data[:4] == b"\x1a\x45\xdf\xa3":
+        return WEBM
     if data[:5] == b"%PDF-":
         return PDF
     if data[:4] == b"PK\x03\x04":
         return DOCX  # confirmed to really be a Word file in _check_docx
     return None
+
+
+def _plain_text(name: str, data: bytes) -> FileType | None:
+    """Text files have no signature, so both the extension and the content must agree."""
+    kind = {"txt": TXT, "md": MD}.get(name.rsplit(".", 1)[-1].lower())
+    if kind is None or b"\x00" in data:
+        return None
+    try:
+        data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return None
+    return kind
 
 
 def _mb(megabytes: int) -> int:
@@ -167,11 +188,11 @@ def check_files(files: list[IncomingFile], settings: Settings) -> list[CheckedFi
         data = incoming.data
         if not data:
             raise UploadProblemError(f"{name} is empty.", code="empty_file")
-        kind = sniff(data)
+        kind = sniff(data) or _plain_text(name, data)
         if kind is None:
             raise UploadProblemError(
                 f"{name} is not a supported file. Use a photo (JPEG, PNG, WebP), a recording "
-                "(MP3, WAV, M4A) or a document (PDF, Word .docx).",
+                "(MP3, WAV, M4A, WebM) or a document (PDF, Word .docx, .txt, .md).",
                 code="unsupported_type",
             )
         extension = "." + name.rsplit(".", 1)[-1].lower() if "." in name else ""
@@ -203,10 +224,15 @@ def check_files(files: list[IncomingFile], settings: Settings) -> list[CheckedFi
                     code="too_large",
                 )
         elif kind.media_kind == "audio":
+            if kind is WEBM and _VIDEO_CODEC.search(data):
+                raise UploadProblemError(
+                    f"{name} is a video. Please send a sound recording.", code="unsupported_type"
+                )
             reader = {
                 ".wav": audio.wav_duration,
                 ".mp3": audio.mp3_duration,
                 ".m4a": audio.mp4_duration,
+                ".webm": audio.webm_duration,
             }[kind.extension]
             duration = reader(data)
             if duration is None or duration <= 0:
@@ -221,7 +247,7 @@ def check_files(files: list[IncomingFile], settings: Settings) -> list[CheckedFi
                 )
         elif kind is PDF:
             pages = _check_pdf(name, data, settings)
-        else:
+        elif kind is DOCX:
             _check_docx(name, data)
         checked.append(
             CheckedFile(

@@ -14,8 +14,12 @@ import { Spinner } from '@/components/ui/spinner'
 /** Shown while data loads. The text is visible, so it also works without the spinner. */
 export function LoadingState({ label = 'Loading' }) {
   return (
-    <div role="status" aria-live="polite" className="flex items-center justify-center gap-3 p-12">
-      <Spinner aria-hidden="true" role="presentation" className="size-5" />
+    <div
+      role="status"
+      aria-live="polite"
+      className="flex flex-col items-center justify-center gap-3 p-16"
+    >
+      <Spinner aria-hidden="true" role="presentation" className="size-7 text-primary" />
       <span className="text-muted-foreground">{label}…</span>
     </div>
   )
@@ -24,7 +28,8 @@ export function LoadingState({ label = 'Loading' }) {
 /** Shown when a list or page has nothing to display. Say what to do next. */
 export function EmptyState({ title, description, action }) {
   return (
-    <Empty className="border">
+    <Empty className="border border-dashed bg-card/70">
+      <span aria-hidden="true" className="h-1.5 w-12 rounded-full bg-signal" />
       <EmptyHeader>
         <EmptyTitle>{title}</EmptyTitle>
         {description ? <EmptyDescription>{description}</EmptyDescription> : null}

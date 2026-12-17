@@ -1,3 +1,4 @@
+import { priorityLabel } from '@/utils/priority'
 import { CircleAlertIcon } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
 
@@ -12,10 +13,10 @@ import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
 
 const PRIORITIES = [
-  { value: 'low', label: 'Low' },
-  { value: 'medium', label: 'Medium' },
-  { value: 'high', label: 'High' },
-  { value: 'critical', label: 'Critical' },
+  { value: 'low', label: priorityLabel('low') },
+  { value: 'medium', label: priorityLabel('medium') },
+  { value: 'high', label: priorityLabel('high') },
+  { value: 'critical', label: priorityLabel('critical') },
 ]
 
 const FINAL_STATUSES = ['CLOSED', 'REJECTED', 'DUPLICATE', 'WITHDRAWN']

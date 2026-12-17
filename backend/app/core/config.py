@@ -85,6 +85,11 @@ class Settings(BaseSettings):
     geocoder_cache_ttl_seconds: float = Field(default=300.0, ge=0.0, le=86400.0)
     geocoder_cache_max_entries: int = Field(default=256, ge=0, le=10000)
 
+    # Schools, hospitals, bus stops and markets near a complaint (OpenStreetMap Overpass).
+    # Blank turns the lookup off. Only coordinates are sent.
+    places_lookup_url: str = "https://overpass-api.de/api/interpreter"
+    places_timeout_seconds: float = Field(default=60.0, ge=1.0, le=60.0)
+
     # Municipal RAG knowledge base (Phase 7, AD-03).
     chroma_host: str = "localhost"
     chroma_port: int = Field(default=8001, ge=1, le=65535)
@@ -93,9 +98,10 @@ class Settings(BaseSettings):
     rag_min_bm25_score: float = Field(default=0.5, ge=0.0)
 
     # Agents & LLMs (Phase 8, AD-09). Optional at startup so tests/API run without keys.
+    groq_api_key: SecretStr | None = None
     gemini_api_key: SecretStr | None = None
     anthropic_api_key: SecretStr | None = None
-    llm_default_model: str = "gemini:gemini-2.5-flash"
+    llm_default_model: str = "groq:openai/gpt-oss-120b"
     llm_complaint_model: str | None = None
     llm_verification_model: str | None = None
     llm_prioritization_model: str | None = None
@@ -110,7 +116,12 @@ class Settings(BaseSettings):
     rate_limit_attempts_per_ip: int = Field(default=30, ge=1)
 
     @field_validator(
-        "test_database_url", "sarvam_api_key", "gemini_api_key", "anthropic_api_key", mode="before"
+        "test_database_url",
+        "sarvam_api_key",
+        "groq_api_key",
+        "gemini_api_key",
+        "anthropic_api_key",
+        mode="before",
     )
     @classmethod
     def _blank_means_not_set(cls, value: object) -> object:

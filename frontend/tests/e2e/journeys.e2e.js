@@ -45,6 +45,7 @@ test('a complaint goes from submission to a rated, closed complaint', async ({ b
     await expect(staff.getByText(reference).first()).toBeVisible({ timeout: 2_000 })
   }).toPass({ timeout: 45_000 })
   await staff
+    .getByRole('main')
     .getByRole('link', { name: new RegExp(`${reference}|Review`) })
     .first()
     .click()

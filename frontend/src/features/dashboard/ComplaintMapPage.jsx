@@ -1,3 +1,4 @@
+import { priorityLabel } from '@/utils/priority'
 import 'leaflet/dist/leaflet.css'
 import { MapPinIcon, RefreshCwIcon, RotateCcwIcon } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
@@ -23,19 +24,19 @@ const TILE_URL =
 const ATTRIBUTION = import.meta.env.VITE_MAP_ATTRIBUTION || '&copy; OpenStreetMap contributors'
 
 const PRIORITY_STYLES = {
-  critical: { label: 'Critical', color: '#8e1b12', fillColor: '#b42318' },
-  high: { label: 'High', color: '#6e3f00', fillColor: '#b45309' },
-  medium: { label: 'Medium', color: '#0a3c7a', fillColor: '#1d4ed8' },
-  low: { label: 'Low', color: '#0a4757', fillColor: '#0e5a6e' },
+  critical: { label: priorityLabel('critical'), color: '#8e1b12', fillColor: '#b42318' },
+  high: { label: priorityLabel('high'), color: '#6e3f00', fillColor: '#b45309' },
+  medium: { label: priorityLabel('medium'), color: '#0a3c7a', fillColor: '#1d4ed8' },
+  low: { label: priorityLabel('low'), color: '#0a4757', fillColor: '#0e5a6e' },
   unset: { label: 'Unset', color: '#33434c', fillColor: '#64748b' },
 }
 
 const PRIORITY_OPTIONS = [
   { value: 'ALL', label: 'All priorities' },
-  { value: 'critical', label: 'Critical' },
-  { value: 'high', label: 'High' },
-  { value: 'medium', label: 'Medium' },
-  { value: 'low', label: 'Low' },
+  { value: 'critical', label: priorityLabel('critical') },
+  { value: 'high', label: priorityLabel('high') },
+  { value: 'medium', label: priorityLabel('medium') },
+  { value: 'low', label: priorityLabel('low') },
 ]
 
 const STATUS_OPTIONS = [
@@ -54,7 +55,7 @@ function portalBackTarget(pathname) {
 
 function formatPriority(level) {
   if (!level) return 'Unset'
-  return String(level).replace(/^\w/, (c) => c.toUpperCase())
+  return priorityLabel(level)
 }
 
 function extractPoint(feature) {

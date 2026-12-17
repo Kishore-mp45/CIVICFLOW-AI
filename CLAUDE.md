@@ -6,7 +6,7 @@ Permanent project instructions. The approved requirements and architecture below
 
 CivicFlow AI is an agentic municipal complaint management platform. It converts citizen complaints (potholes, garbage, drainage, streetlights, water leakage, etc.), submitted as text, images, audio or documents, into actionable, trackable municipal work orders.
 
-**Status:** Phase 1 (setup) done except the project licence. Phases 2–11 (auth/RBAC, full PostGIS schema, multimodal ingestion, GIS & geocoding, hybrid RAG, five LangGraph agents, durable HITL review & checkpoints, work order lifecycle & feedback, and analytics/map/notifications/admin tools) are implemented, plus `scripts/seed_demo_data.py` for prototype demos. Phases 6–11 were re-verified on 2026-12-16 and all checks pass, except the manual screen review and accessibility check (P11-T09, P11-T10). The agents have only run with a scripted model: model choice and the real-model baseline (P8-T04, P8-T12, CP-8) need a Gemini or Claude key, and the browser checkpoints for review (CP-9), work orders (CP-10) and dashboards (CP-11) are still to be run. Phase 12 is partly done (2026-12-16): security, failure, coverage, performance and browser journey checks pass, but it is **not a release candidate**: AI evaluation needs a model key, the ChromaDB advisories need an owner decision, and some acceptance criteria are only partly covered (`docs/testing.md`). Track progress in `IMPLEMENTATION_PLAN.md`, and update this line when a phase completes.
+**Status:** Phase 1 (setup) done except the project licence. Phases 2–11 (auth/RBAC, full PostGIS schema, multimodal ingestion, GIS & geocoding, hybrid RAG, five LangGraph agents, durable HITL review & checkpoints, work order lifecycle & feedback, and analytics/map/notifications/admin tools) are implemented, plus `scripts/seed_demo_data.py` for prototype demos. Phases 6–11 were re-verified on 2026-12-16 and all checks pass, except the manual screen review and accessibility check (P11-T09, P11-T10). The five agents use `openai/gpt-oss-120b` on Groq and ran live on 2026-12-17 on a fictional complaint; the measured real-model baseline (P8-T12, CP-8) is still to be run, and the browser checkpoints for review (CP-9), work orders (CP-10) and dashboards (CP-11) are still to be run. Phase 12 is partly done (2026-12-16): security, failure, coverage, performance and browser journey checks pass, but it is **not a release candidate**: the AI evaluation has not been run on the live model, the ChromaDB advisories need an owner decision, and some acceptance criteria are only partly covered (`docs/testing.md`). Track progress in `IMPLEMENTATION_PLAN.md`, and update this line when a phase completes.
 
 ### Commands (verified)
 
@@ -52,7 +52,7 @@ Run `npm test`, not `npx vitest`: Vitest 5.1 fails to start when the shell's pat
 | Frontend | React + Vite (JavaScript, not TypeScript), Tailwind CSS, shadcn/ui (Radix UI, Lucide icons), React Router, Axios, React Leaflet, Recharts |
 | Backend | Python, FastAPI (REST), Pydantic, JWT, RBAC |
 | Agent orchestration | LangGraph |
-| LLM | Gemini and/or Claude for the five agents |
+| LLM | Groq (`openai/gpt-oss-120b`) for the five agents; Gemini and Claude adapters also exist |
 | Input processing | Sarvam API for speech to text, document parsing and OCR, and photo understanding; OpenCV only for local photo preparation |
 | Database access | SQLAlchemy 2, GeoAlchemy2, Alembic |
 | Tooling | uv with a project-local `.venv` (never pip) for Python; npm for the frontend |
@@ -81,6 +81,8 @@ Confirmed by the project owner on 2026-12-16:
 - **Backend checks:** pytest, Ruff and mypy.
 - **Repository layout:** `IMPLEMENTATION_PLAN.md`, Section 4.1.
 - **Input languages and limits (PC-14, PC-15):** speech in Tamil, English, Hindi, Malayalam and Telugu; the upload limits proposed in the requirements.
+- **Agent LLM (AD-09):** `openai/gpt-oss-120b` on Groq's free plan for all five agents, chosen by the owner on 2026-12-17 (`GROQ_API_KEY`). No fallback provider yet. Masked complaint text is sent to Groq, so use fictional content until the privacy decision (PC-16).
+- **Unknown priority factors (2026-12-17):** unknown location sensitivity, people affected or duration goes to Municipal Staff review, then to the department for site inspection if needed. Nearby places come from an OpenStreetMap Overpass server (`PLACES_LOOKUP_URL`); the public server is for light development use only.
 - **Photo model (U-05):** `glm5.3-flash`, chosen by comparison (`docs/multimodal-processing.md`).
 - **UI components:** shadcn/ui (Radix base, JavaScript), added at the owner's request on 2026-12-16. Components are copied into `frontend/src/components/ui/` and may be edited; I raised them to 44px touch targets and solid focus rings. Its small helper packages (`radix-ui`, `class-variance-authority`, `lucide-react`, `cn`, `tw-animate-css`) come with it.
 - **Design references:** the owner asked for the `frontend-design`, `ui-ux-pro-max`, `web-design-guidelines` and `shadcn` skills (skills.sh) to guide frontend work. They are used as reference text only; nothing from them is installed or run.
@@ -92,7 +94,7 @@ Confirmed by the project owner on 2026-12-16:
 
 Do not choose these silently. When work reaches one, recommend an option and ask. Once decided, record it here.
 
-- Which LLM (Gemini or Claude, and model version) serves each agent, and any fallback
+- A fallback LLM provider
 - Which Sarvam-hosted model understands complaint photos
 - Geocoding provider
 - File storage backend

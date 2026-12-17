@@ -95,3 +95,9 @@ export async function manualAssignComplaint(complaintId, payload) {
   const { data } = await apiClient.post(`/complaints/${complaintId}/manual-assign`, payload)
   return data
 }
+
+/** Records scoring factors the department checked on site. */
+export async function recordSiteInspection(id, ratings) {
+  const { data } = await apiClient.post(`/work-orders/${id}/inspection`, { ratings })
+  return data
+}

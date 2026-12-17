@@ -28,6 +28,7 @@ from langchain_core.exceptions import (
 )
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_groq import ChatGroq
 from pydantic import BaseModel, SecretStr, ValidationError
 
 from app.core.config import Settings
@@ -134,7 +135,7 @@ def model_for_agent(settings: Settings, agent_name: str) -> str:
 
 
 class MultiProviderLLMClient:
-    """Structured-output LLM client backed by Gemini and Claude via LangChain."""
+    """Structured-output LLM client backed by Groq, Gemini and Claude via LangChain."""
 
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
@@ -175,6 +176,19 @@ class MultiProviderLLMClient:
         provider, raw_model = parse_model_name(model_name)
         timeout = self._settings.llm_timeout_seconds
 
+        if provider == "groq":
+            api_key = _require_secret(self._settings.groq_api_key, "GROQ_API_KEY")
+            return ChatGroq(
+                model_name=raw_model,
+                api_key=api_key,
+                temperature=0,
+                reasoning_effort="low" if raw_model.startswith("openai/gpt-oss") else None,
+                timeout=timeout,
+                # The free plan limits tokens per minute. The SDK waits as long as the
+                # `retry-after` header asks before trying again.
+                max_retries=4,
+            )
+
         if provider == "gemini":
             api_key = _require_secret(self._settings.gemini_api_key, "GEMINI_API_KEY")
             return ChatGoogleGenerativeAI(
@@ -197,6 +211,10 @@ class MultiProviderLLMClient:
 
     @staticmethod
     def _with_structured_output(chat_model: Any, schema: type[T]) -> Any:
+        if isinstance(chat_model, ChatGroq):
+            # Not strict: the prioritization schema has an open-ended mapping, which Groq's
+            # strict mode cannot express. Pydantic validates every answer afterwards.
+            return chat_model.with_structured_output(schema, method="json_schema", include_raw=True)
         try:
             return chat_model.with_structured_output(schema, include_raw=True)
         except TypeError:

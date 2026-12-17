@@ -1,3 +1,5 @@
+import { FactorFields } from '@/features/priority/FactorFields'
+import { priorityLabel, ratedOnly, unknownFactors } from '@/utils/priority'
 import {
   AlertTriangleIcon,
   BookOpenIcon,
@@ -44,10 +46,10 @@ const TONE_CLASSES = {
 }
 
 const PRIORITY_OPTIONS = [
-  { value: 'low', label: 'Low' },
-  { value: 'medium', label: 'Medium' },
-  { value: 'high', label: 'High' },
-  { value: 'critical', label: 'Critical' },
+  { value: 'low', label: priorityLabel('low') },
+  { value: 'medium', label: priorityLabel('medium') },
+  { value: 'high', label: priorityLabel('high') },
+  { value: 'critical', label: priorityLabel('critical') },
 ]
 
 const PRIORITY_TONES = {
@@ -233,9 +235,15 @@ function ReviewDecisionPanel({ detail, onSubmitted, onConflict }) {
   const openCandidate = duplicateCandidates.find((cand) => cand.candidate_is_open)
   const initialPrimaryId = openCandidate ? String(openCandidate.candidate_id) : ''
 
-  const [decision, setDecision] = useState(
-    !canResume || review.reasons?.includes('agent_failure') ? 'assign_manually' : 'approve',
-  )
+  // Factors nobody could determine. Staff fill them in, or the department checks them on site.
+  const missingFactors = review.reasons?.includes('missing_factor')
+    ? unknownFactors(priorityAssessment)
+    : []
+  const [factorValues, setFactorValues] = useState({})
+  const [decision, setDecision] = useState(() => {
+    if (!canResume || review.reasons?.includes('agent_failure')) return 'assign_manually'
+    return missingFactors.length > 0 ? 'edit' : 'approve'
+  })
   const [reason, setReason] = useState('')
   const [editCategoryId, setEditCategoryId] = useState(initialCategoryId)
   const [editPriorityLevel, setEditPriorityLevel] = useState(initialPriority)
@@ -292,6 +300,11 @@ function ReviewDecisionPanel({ detail, onSubmitted, onConflict }) {
       draft.summary = editWoSummary.trim()
     }
     if (Object.keys(draft).length > 0) edits.work_order_draft = draft
+    if (missingFactors.length > 0) {
+      const ratings = ratedOnly(factorValues)
+      if (Object.keys(ratings).length > 0) edits.factor_ratings = ratings
+      if (Object.keys(ratings).length < missingFactors.length) edits.site_inspection = true
+    }
     return edits
   }
 
@@ -451,6 +464,20 @@ function ReviewDecisionPanel({ detail, onSubmitted, onConflict }) {
 
           {decision === 'edit' ? (
             <div className="flex flex-col gap-4 rounded-lg border bg-muted/20 p-4">
+              {missingFactors.length > 0 ? (
+                <fieldset className="flex flex-col gap-3">
+                  <legend className="text-sm font-medium">Unknown factors</legend>
+                  <p className="text-sm text-muted-foreground">
+                    Fill in what you know. Anything left as &ldquo;Not known&rdquo; goes to the
+                    department to check on site.
+                  </p>
+                  <FactorFields
+                    names={missingFactors}
+                    values={factorValues}
+                    onChange={setFactorValues}
+                  />
+                </fieldset>
+              ) : null}
               <div className="grid gap-4 sm:grid-cols-2">
                 <SelectField
                   label="Category"
@@ -825,7 +852,7 @@ export default function ReviewDetailPage() {
             ) : null}
             {resolvedPriorityLevel ? (
               <Badge className={TONE_CLASSES[PRIORITY_TONES[resolvedPriorityLevel] ?? 'neutral']}>
-                {formatCode(resolvedPriorityLevel)} priority
+                {priorityLabel(resolvedPriorityLevel)}
                 {resolvedScore != null ? ` (${Number(resolvedScore).toFixed(0)}/100)` : ''}
               </Badge>
             ) : null}
@@ -1278,7 +1305,7 @@ export default function ReviewDetailPage() {
                   <Badge
                     className={TONE_CLASSES[PRIORITY_TONES[resolvedPriorityLevel] ?? 'neutral']}
                   >
-                    {formatCode(resolvedPriorityLevel)}
+                    {priorityLabel(resolvedPriorityLevel)}
                     {resolvedScore != null ? ` · ${Number(resolvedScore).toFixed(2)}` : ''}
                   </Badge>
                 ) : null}

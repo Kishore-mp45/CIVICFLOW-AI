@@ -55,10 +55,11 @@ describe('start page', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(expected))
   })
 
-  it('sends signed-out visitors to sign in', async () => {
+  it('shows signed-out visitors the landing page, with a way in', async () => {
     const router = renderApp('/', fakeAuth(null))
-    expect(await heading('Sign in')).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/login')
+    expect(await heading(/report it/i)).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/')
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login')
   })
 })
 

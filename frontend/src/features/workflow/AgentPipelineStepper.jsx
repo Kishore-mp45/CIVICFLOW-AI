@@ -1,3 +1,4 @@
+import { priorityLabel } from '@/utils/priority'
 import {
   ArrowDownIcon,
   ArrowRightIcon,
@@ -225,7 +226,7 @@ function StageStructuredSummary({ agent, output }) {
         <div className="flex flex-wrap items-center gap-2">
           {output.priority_level || output.level ? (
             <Badge variant="secondary">
-              Priority: {formatCode(output.priority_level ?? output.level)}
+              Priority: {priorityLabel(output.priority_level ?? output.level)}
             </Badge>
           ) : null}
           {output.score != null ? (

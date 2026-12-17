@@ -1,3 +1,4 @@
+import { priorityLabel } from '@/utils/priority'
 import { AlertTriangleIcon, ArrowRightIcon, RefreshCwIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -186,7 +187,7 @@ export default function ReviewQueuePage() {
               ) : null}
               {task.priority_level ? (
                 <Badge className={TONE_CLASSES[PRIORITY_TONES[task.priority_level] ?? 'neutral']}>
-                  {formatCode(task.priority_level)} priority
+                  {priorityLabel(task.priority_level)}
                 </Badge>
               ) : null}
             </div>

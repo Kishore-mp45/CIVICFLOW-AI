@@ -1024,7 +1024,7 @@ def _apply_edits_to_models(
                 for fname, fval in raw_ratings.items():
                     merged_inputs[str(fname)] = _coerce_factor_input(fval, scoring_cfg)
                 result = scoring.calculate_priority(scoring_cfg, cfg_version.id, merged_inputs)
-                if not result.missing_factors:
+                if result.has_value:
                     assessment.factors = dict(result.factors)
                     assessment.score = result.score
                     assessment.level = result.level
@@ -1185,10 +1185,17 @@ def _check_can_continue(
             }
         )
     reasons = task.reasons or []
-    rated = any(edits.get(key) for key in ("priority_level", "factor_ratings", "factors"))
+    # "site_inspection" goes on with the provisional score and leaves the unknown factors for
+    # the department to record on site.
+    rated = any(
+        edits.get(key) for key in ("priority_level", "factor_ratings", "factors", "site_inspection")
+    )
     if "missing_factor" in reasons and not rated:
         raise ValidationFailedError(
-            fields={"decision": "A scoring factor is missing. Edit and set the priority level."}
+            fields={
+                "decision": "A scoring factor is unknown. Edit to fill it in, "
+                "or send it for site inspection."
+            }
         )
     if (
         "no_or_multiple_departments" in reasons

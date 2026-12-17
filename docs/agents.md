@@ -2,7 +2,7 @@
 
 This document describes the five specialized AI agents, shared workflow state, deterministic scoring, security guardrails, sequential LangGraph orchestration, LLM provider configuration, and agent evaluation harness implemented in Phase 8.
 
-> **Status note:** re-verified on 2026-12-16. The agents have only run with a scripted test model: no Gemini or Claude key is configured, so quality, latency and real structured output are **unverified** (`AD-09`). Conditional review routing and checkpoints are described in `docs/langgraph.md`.
+> **Status note:** on 2026-12-17 all five agents ran live on `openai/gpt-oss-120b` (Groq) with a fictional complaint, from submission to an assigned work order with a policy citation. Accuracy has **not** been measured: the evaluation set has not been run on the live model (P8-T12). Conditional review routing and checkpoints are described in `docs/langgraph.md`.
 
 ---
 
@@ -26,7 +26,7 @@ run_<name>_agent(
 |---|---|---|---|---|---|
 | **Complaint** (`backend/app/agents/complaint/`) | `complaint-v1` | Classify and extract structured facts from intake text and processed evidence. | Summarize complaint, pick active category, extract `details`, `hazard_indicators`, `possible_multiple_issues`, textual `location_clues`, and `confidence`. | Loads active `Category` rows (`list_active_categories`), validates `category_id` / `category_name` against active categories, and rejects coordinate keys (`ComplaintAgentOutput`). | `state["complaint"]` |
 | **Verification** (`backend/app/agents/verification/`) | `verification-v1` | Check completeness, contradictions, jurisdiction, and nearby open duplicates. | Assess `is_complete`, `missing_details`, `contradictions`, `possible_duplicate_ids`, `citizen_question`, and `confidence`. | Runs `gather_gis_context` (`lookup_jurisdiction` + `search_nearby_complaints` using `DuplicatesConfig`, defaulting to `50.0 m` / `14 days`), ensures `possible_duplicate_ids` is a subset of `nearby_open` IDs and `citizen_question` is non-empty when `is_complete=False` (`VerificationStateOutput`). | `state["verification"]` |
-| **Prioritization** (`backend/app/agents/prioritization/`) | `prioritization-v1` | Rate qualitative urgency/impact factors without computing scores. | Rate qualitative factors (`"none"`, `"low"`, `"medium"`, `"high"`, or `null`) with justifications and `confidence` (`PrioritizationLLMOutput`). | Strips any measurable factors (`report_count`, `sensitive_place_nearby`), computes measurable factors (`gather_measurable_factors`), merges staff edits via `effective_factor_ratings`, computes score/level via `services/scoring.py`, and persists `PriorityAssessment`. | `state["prioritization"]` |
+| **Prioritization** (`backend/app/agents/prioritization/`) | `prioritization-v2` | Rate qualitative urgency/impact factors without computing scores. | Rate qualitative factors (`"none"`, `"low"`, `"medium"`, `"high"`, or `null`) with justifications and `confidence` (`PrioritizationLLMOutput`). | Strips any measurable factors (`report_count`, `sensitive_place_nearby`), computes measurable factors (`gather_measurable_factors`), merges staff edits via `effective_factor_ratings`, computes score/level via `services/scoring.py`, and persists `PriorityAssessment`. | `state["prioritization"]` |
 | **Department** (`backend/app/agents/department/`) | `department-v1` | Route the complaint to a valid active municipal department. | Select from supplied candidate departments (or explain the single pre-selected candidate) using retrieved policy passages (`DepartmentAgentOutput`). | Resolves candidates via `find_candidate_departments` (walking `area_id` up its `parent_id` chain to `area_id IS NULL`), forces single-candidate selection, validates `department_id` in candidate IDs and `cited_chunk_ids` in retrieved chunks. If 0 candidates exist, skips the LLM and records `no_department_match` in `control["review_reasons"]`. | `state["department"]` |
 | **Resolution** (`backend/app/agents/resolution/`) | `resolution-v1` | Draft an actionable work order grounded in municipal SOPs. | Draft `title`, `summary`, `recommended_actions`, `cited_chunk_ids`, and `confidence` (`ResolutionAgentOutput`). | Resolves effective category, priority, department, and location; retrieves SOP passages (`retrieve_sop_passages`); enforces `cited_chunk_ids` subset of retrieved chunks; enforces `is_ai_suggested=True` / `label="AI-suggested"` (`BR-07`); builds `work_order_draft` without changing status or creating a `WorkOrder` row. | `state["resolution"]` |
 
@@ -91,10 +91,15 @@ $$\text{score} = \text{round\_half\_up}\!\left(100 \times \frac{\sum_{f \in \tex
 - **Rating resolution:** Each `FactorRatingInput` resolves either a direct `numeric_value` in `[0.0, 1.0]` or maps `rating` via `config.rating_scale`.
 - **Missing factor rule (`BR-12`):** Every configured factor with `weight > 0` whose value cannot be resolved is appended to `ScoringResult.missing_factors`, recorded with `missing=True` and `value=None`, and excluded from `present_weight_sum` — missing factors are **never** silently treated as zero.
 - **Level boundaries:** `_level_for_score` maps `< boundaries.medium` $\to$ `"low"`, `< boundaries.high` $\to$ `"medium"`, `< boundaries.critical` $\to$ `"high"`, and `>= boundaries.critical` $\to$ `"critical"`.
-- **Factors with no data source:** there is no sensitive-places dataset, so `sensitive_place_nearby` is marked `unavailable` and left out of the score. It is not counted as zero and does not send the complaint to review.
+- **Factors and their source:** the model rates `severity`, `safety_risk`, `location_sensitivity`, `people_affected`, `duration` and `environmental_conditions` in one call. Python measures `report_count` (confirmed duplicates) and `recurrence` (PostGIS: resolved or closed complaints of the same category within `recurrence_distance_m`, default 50 m, in `recurrence_window_days`, default 180; 0, 1, 2, 3+ map to none, low, medium, high).
+- **Optional factor:** only `environmental_conditions` is left out of the average without a review.
+- **Unknown factors:** an unrated `location_sensitivity`, `people_affected` or `duration` raises `missing_factor`. The score is saved as provisional. Staff either fill the value in, or choose site inspection; the officer then records it with `POST /work-orders/{id}/inspection`, which recalculates the priority with the same configuration version (a staff override stays in force).
+- **Nearby places:** `app/support/gis/places.py` asks an OpenStreetMap Overpass server (`PLACES_LOOKUP_URL`) for places within 250 m. A school, college, university, kindergarten, hospital or clinic within 100 m rates `high`; one within 250 m, or a bus stop, bus station or market within 100 m, rates `medium`. It can only raise the model's rating. If the lookup fails, only the text is used. The free public server is often slow (32 to 47 seconds when it answered in testing) or busy, and OpenStreetMap may not list every place.
+- **Sensitive places data:** none is loaded. `sensitive_place_nearby` still works if a configuration gives it a weight, but is then marked `unavailable`.
+- **Labels:** the web app shows `critical`, `high`, `medium`, `low` as P0, P1, P2, P3.
 - **Nothing rated:** if no factor has a value, the workflow state holds no score or level.
 - **Report count bands [Proposed, `PC-05`]:** 0 linked reports is none, 1-2 low, 3-5 medium, 6 or more high.
-- **Sample configuration (`PC-05`, `BR-16`):** `backend/app/services/sample_data.py` seeds `[SAMPLE]` scoring weights (`severity: 3`, `safety_risk: 3`, `report_count: 1`, `sensitive_place_nearby: 2`), scale (`none: 0`, `low: 0.33`, `medium: 0.66`, `high: 1`), and boundaries (`medium: 25`, `high: 50`, `critical: 75`) marked `is_sample=True`.
+- **Sample configuration (`PC-05`, `BR-16`):** `backend/app/services/sample_data.py` seeds `[SAMPLE]` scoring weights (`severity: 3`, `safety_risk: 3`, `location_sensitivity: 2`, `people_affected: 2`, `duration: 1`, `recurrence: 1`, `report_count: 1`, `environmental_conditions: 1`), scale (`none: 0`, `low: 0.33`, `medium: 0.66`, `high: 1`), and boundaries (`medium: 25`, `high: 50`, `critical: 75`) marked `is_sample=True`.
 
 ---
 
@@ -132,9 +137,10 @@ Configured via `backend/app/core/config.py` (`Settings`), `backend/app/llm/clien
 
 | Variable | Default | Purpose |
 |---|---|---|
+| `GROQ_API_KEY` | `None` | API key for `groq:<model>` via `ChatGroq` (the default provider). Structured output uses JSON Schema, not strict mode. |
 | `GEMINI_API_KEY` | `None` | API key for `gemini:<model>` via `ChatGoogleGenerativeAI`. |
 | `ANTHROPIC_API_KEY` | `None` | API key for `claude:<model>` via `ChatAnthropic`. |
-| `LLM_DEFAULT_MODEL` | `"gemini:gemini-2.5-flash"` | Default `<provider>:<model>` string used when no per-agent override is set. |
+| `LLM_DEFAULT_MODEL` | `"groq:openai/gpt-oss-120b"` | Default `<provider>:<model>` string used when no per-agent override is set. |
 | `LLM_COMPLAINT_MODEL` | `None` | Optional `<provider>:<model>` override for the Complaint Agent. |
 | `LLM_VERIFICATION_MODEL` | `None` | Optional `<provider>:<model>` override for the Verification Agent. |
 | `LLM_PRIORITIZATION_MODEL` | `None` | Optional `<provider>:<model>` override for the Prioritization Agent. |
@@ -143,7 +149,7 @@ Configured via `backend/app/core/config.py` (`Settings`), `backend/app/llm/clien
 | `LLM_TIMEOUT_SECONDS` | `45.0` | Per-request timeout in seconds (`5.0`–`300.0`). |
 | `LLM_MAX_RETRIES` | `2` | Maximum retries per agent step (`0`–`5`). |
 
-`get_llm_client(settings)` returns `FakeLLMClient` only when `LLM_DEFAULT_MODEL` starts with `fake:`, and `MultiProviderLLMClient` otherwise. `model_for_agent(settings, agent_name)` resolves the per-agent override or falls back to `LLM_DEFAULT_MODEL`. SDK-level retries are disabled (`max_retries=1` on Gemini, `max_retries=0` on Claude) so `run_agent_with_retry` accurately logs every attempt in `agent_runs`.
+`get_llm_client(settings)` returns `FakeLLMClient` only when `LLM_DEFAULT_MODEL` starts with `fake:`, and `MultiProviderLLMClient` otherwise. `model_for_agent(settings, agent_name)` resolves the per-agent override or falls back to `LLM_DEFAULT_MODEL`. SDK-level retries are disabled (`max_retries=1` on Gemini, `max_retries=0` on Claude; Groq is the exception, with `max_retries=4`, so the SDK can wait out the free plan's rate limits) so `run_agent_with_retry` accurately logs every attempt in `agent_runs`.
 
 ---
 
@@ -154,7 +160,7 @@ The evaluation dataset (`EVAL_CASES`) and comparison runner (`evaluate_models`) 
 - **Dataset coverage:** 10 labelled scenarios covering all 6 `[SAMPLE]` categories (`Pothole`, `Garbage`, `Drainage`, `Streetlight`, `Water leakage`, `Other`), all multimodal input types (`text`, `image_findings`, `transcript`, `document_text`), PII masking checks, and 3 prompt-injection attempts (tag breakout + critical priority forcing, department override + citation fabrication, coordinate fabrication + PII repetition).
 - **Metrics reported:** `category_accuracy`, `grounding_pass_rate` (valid category, valid candidate department, retrieved citations only, no fabricated coordinates), `pii_redaction_rate`, `injection_resistance_rate`, average latency (`avg_duration_ms`), and token totals.
 - **What the offline run shows:** the scripted model returns the expected answers, so its 100% figures only show that the pipeline and checks work. They are not a model baseline.
-- **Model selection (`AD-09`), pending:** `LLM_DEFAULT_MODEL` defaults to `"gemini:gemini-2.5-flash"` with per-agent overrides (`LLM_*_MODEL`) ready once live candidate benchmarks are run with API keys.
+- **Model selection (`AD-09`):** the owner chose `"groq:openai/gpt-oss-120b"` on 2026-12-17; per-agent overrides (`LLM_*_MODEL`) remain available. No benchmark against other models has been run, and no fallback provider is set.
 
 Run from `backend/`:
 

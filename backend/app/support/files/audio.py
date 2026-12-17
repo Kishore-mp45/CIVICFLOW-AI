@@ -102,3 +102,56 @@ def mp4_duration(data: bytes) -> float | None:
                     )
                 return float(duration / timescale) if timescale else None
     return None
+
+
+# WebM (Matroska) element ids. Browsers' recorders often leave the length out of the header, so
+# it is otherwise read from the time of the last block.
+_WEBM_PARENTS = frozenset({0x18538067, 0x1549A966, 0x1F43B675, 0xA0})
+
+
+def _ebml_number(data: bytes, at: int, *, keep_marker: bool) -> tuple[int, int] | None:
+    """One variable-length EBML number: (value, bytes used). All ones means "unknown size"."""
+    if at >= len(data) or data[at] == 0:
+        return None
+    length = 9 - data[at].bit_length()
+    if at + length > len(data):
+        return None
+    value = int.from_bytes(data[at : at + length], "big")
+    if not keep_marker:
+        value &= (1 << (7 * length)) - 1
+    return value, length
+
+
+def webm_duration(data: bytes) -> float | None:
+    """Seconds of a WebM recording, or None if it cannot be read."""
+    scale_ns, cluster, last, at = 1_000_000, 0, 0, 0
+    while at < len(data):
+        element = _ebml_number(data, at, keep_marker=True)
+        if element is None:
+            break
+        size_field = _ebml_number(data, at + element[1], keep_marker=False)
+        if size_field is None:
+            break
+        identifier, size = element[0], size_field[0]
+        start = at + element[1] + size_field[1]
+        if identifier in _WEBM_PARENTS:
+            at = start  # read its children
+            continue
+        if size == (1 << (7 * size_field[1])) - 1:
+            break
+        body = data[start : start + size]
+        if identifier == 0x2AD7B1:
+            scale_ns = int.from_bytes(body, "big") or scale_ns
+        elif identifier == 0x4489 and len(body) in (4, 8):
+            stated = struct.unpack(">f" if len(body) == 4 else ">d", body)[0]
+            if stated > 0:
+                return float(stated * scale_ns / 1e9)
+        elif identifier == 0xE7:
+            cluster = int.from_bytes(body, "big")
+        elif identifier in (0xA3, 0xA1):
+            track = _ebml_number(body, 0, keep_marker=False)
+            if track is not None and len(body) >= track[1] + 2:
+                offset = int.from_bytes(body[track[1] : track[1] + 2], "big", signed=True)
+                last = max(last, cluster + offset)
+        at = start + size
+    return last * scale_ns / 1e9 if last > 0 else None

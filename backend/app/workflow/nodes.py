@@ -392,11 +392,7 @@ def build_durable_graph(
             factor_inputs,
         )
         complaint_id, workflow_run_id = _extract_identity_ids(state)
-        if (
-            complaint_id is not None
-            and workflow_run_id is not None
-            and not scoring_result.missing_factors
-        ):
+        if complaint_id is not None and workflow_run_id is not None:
             persist_priority_assessment(
                 session,
                 complaint_id=complaint_id,

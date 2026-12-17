@@ -35,12 +35,15 @@ from app.support.gis.jurisdiction import lookup_jurisdiction
 
 logger = logging.getLogger("app.pipeline")
 MIN_TRANSCRIPT_WORDS = 3
+MAX_TEXT_FILE_CHARS = 20_000
+_PLAIN_TEXT = frozenset({"text/plain", "text/markdown"})
 _LANGUAGE_CODE = re.compile(r"^[a-z]{2,3}-[A-Z]{2}$")  # such as ta-IN; anything else is not usable
 MIN_LANGUAGE_CONFIDENCE = 0.6
 _AUDIO_READERS = {
     "audio/wav": audio.wav_duration,
     "audio/mpeg": audio.mp3_duration,
     "audio/mp4": audio.mp4_duration,
+    "audio/webm": audio.webm_duration,
 }
 _DEAD_ENDS = lifecycle.TERMINAL
 
@@ -205,6 +208,16 @@ def _read_file(
                 "usage": spoken.usage.model_dump(exclude_none=True),
             },
             processor=f"sarvam:{spoken.usage.model}",
+        )
+    if file.content_type in _PLAIN_TEXT:  # already text: nothing to send anywhere
+        text = normalize_text(data.decode("utf-8-sig"))[:MAX_TEXT_FILE_CHARS]
+        return FileExtraction(
+            file_id=file.id,
+            kind="document_text",
+            content=text,
+            quality_flags=[] if text else [s.FLAG_NO_TEXT],
+            data={},
+            processor="local:text",
         )
     parsed = sarvam.parse_document(
         data, filename=file.original_name, content_type=file.content_type

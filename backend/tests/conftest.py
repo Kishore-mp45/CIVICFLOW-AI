@@ -19,6 +19,7 @@ TEST_JWT_SECRET = "test-only-secret-that-is-at-least-32-characters-long"
 
 # Set before the app is imported, so settings load in test mode and never read a real .env.
 os.environ["APP_ENV"] = "test"
+os.environ["PLACES_LOOKUP_URL"] = ""  # tests never call OpenStreetMap
 os.environ["JWT_SECRET"] = TEST_JWT_SECRET
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL or "postgresql+psycopg://unused@127.0.0.1:1/unused"
 

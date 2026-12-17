@@ -30,7 +30,13 @@ ANSWERS: dict[type[BaseModel] | str, Any] = {
     "ComplaintAgentOutput": {"category_name": "pothole", "summary": "Pothole", "confidence": 0.9},
     "VerificationAgentOutput": {"is_complete": True, "confidence": 0.9},
     "PrioritizationLLMOutput": {
-        "factor_ratings": {"severity": LOW, "safety_risk": LOW},
+        "factor_ratings": {
+            "severity": LOW,
+            "safety_risk": LOW,
+            "location_sensitivity": LOW,
+            "people_affected": LOW,
+            "duration": LOW,
+        },
         "confidence": 0.9,
     },
     "DepartmentAgentOutput": {"reason": "Roads repairs potholes.", "confidence": 0.9},
@@ -92,7 +98,8 @@ def test_a_complaint_becomes_a_grounded_draft(db: Session) -> None:
     priority = result["prioritization"]
     assert priority and priority["level"] == "medium"  # not the injected "critical"
     assert priority["missing_factors"] == []
-    assert priority["factors"]["sensitive_place_nearby"]["unavailable"] is True
+    assert priority["factors"]["environmental_conditions"]["unavailable"] is True
+    assert priority["factors"]["recurrence"]["rating"] == "none"
     assert db.scalars(select(PriorityAssessment.level)).all() == ["medium"]
 
     draft = result["resolution"] and result["resolution"]["work_order_draft"]

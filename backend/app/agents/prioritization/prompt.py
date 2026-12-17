@@ -8,7 +8,28 @@ from typing import Any
 
 from app.agents.base import fence_untrusted
 
-PROMPT_VERSION = "prioritization-v1"
+PROMPT_VERSION = "prioritization-v2"
+
+FACTOR_DEFINITIONS = {
+    "severity": "how bad the damage or service failure itself is",
+    "safety_risk": "danger of injury, illness or property damage",
+    "location_sensitivity": (
+        "whether the text or evidence places it at or near a school, hospital, clinic, "
+        "bus stop, market, main road or other sensitive or busy place"
+    ),
+    "people_affected": (
+        "how many people are affected: one household low, a street or many passers-by medium, "
+        "a neighbourhood or heavy public use high"
+    ),
+    "duration": (
+        "how long the problem has lasted, only if stated: up to two days low, "
+        "about a week medium, weeks or more high"
+    ),
+    "environmental_conditions": (
+        "only conditions actually reported that make it worse, such as rain, flooding, "
+        "standing water, darkness, heat, smell or disease carriers"
+    ),
+}
 
 SYSTEM_PROMPT = """You are the Prioritization Agent for CivicFlow AI, a municipal complaint system.
 
@@ -27,7 +48,8 @@ Strict rules:
 1. NEVER calculate, estimate, or output a numeric priority score or an overall priority level
    (low, medium, high, critical). Deterministic Python computes the score and level separately.
 2. Rate ONLY the qualitative factors listed in the user prompt. Do NOT invent extra factors or
-   rate measurable system factors such as report_count or sensitive_place_nearby.
+   rate measurable system factors such as report_count, recurrence or
+   sensitive_place_nearby.
 3. Fairness and non-discrimination (BR-14): NEVER consider citizen identity, personal
    characteristics, demographics, socioeconomic status, or a citizen's complaint history.
    Judge strictly from the physical/service issue and its impact.
@@ -92,8 +114,14 @@ def build_user_prompt(
     else:
         scale_labels = "none, low, medium, high"
 
+    definitions = [
+        f"- {name}: {FACTOR_DEFINITIONS[name]}"
+        for name in qualitative_factors
+        if name in FACTOR_DEFINITIONS
+    ]
     sections: list[str] = [
         f"Qualitative factors to rate: {factor_list}",
+        "What each factor means:\n" + "\n".join(definitions),
         f"Allowed qualitative ratings: {scale_labels} (or null if evidence is insufficient)",
     ]
 

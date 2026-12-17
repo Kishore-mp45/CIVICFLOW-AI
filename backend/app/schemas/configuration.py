@@ -39,6 +39,9 @@ class ScoringConfig(BaseModel):
     # How a qualitative rating from the Prioritization Agent becomes a number from 0 to 1.
     rating_scale: dict[str, Fraction]
     level_boundaries: LevelBoundaries
+    # The `recurrence` factor counts fixed problems of the same category this close and recent.
+    recurrence_distance_m: Annotated[float, Field(gt=0, le=1000)] = 50
+    recurrence_window_days: Annotated[int, Field(ge=1, le=1095)] = 180
 
     @model_validator(mode="after")
     def _check(self) -> "ScoringConfig":

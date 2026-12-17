@@ -1,10 +1,35 @@
-import { LandmarkIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
-export function Brand({ to = '/' }) {
+import { cn } from '@/lib/utils'
+
+/** The mark is a route: a complaint travelling between two stations. */
+export function BrandMark({ className }) {
   return (
-    <Link to={to} className="flex min-h-11 items-center gap-2 text-lg font-semibold text-primary">
-      <LandmarkIcon aria-hidden="true" className="size-6" />
+    <svg viewBox="0 0 32 32" aria-hidden="true" className={cn('size-8 shrink-0', className)}>
+      <rect width="32" height="32" rx="9" className="fill-signal" />
+      <path
+        d="M9 23c0-7 14-7 14-14"
+        fill="none"
+        strokeWidth="3"
+        strokeLinecap="round"
+        className="stroke-signal-foreground"
+      />
+      <circle cx="9" cy="23" r="3.5" className="fill-signal-foreground" />
+      <circle cx="23" cy="9" r="3.5" className="fill-signal-foreground" />
+    </svg>
+  )
+}
+
+export function Brand({ to = '/', className }) {
+  return (
+    <Link
+      to={to}
+      className={cn(
+        'flex min-h-11 items-center gap-2.5 rounded-md font-heading text-lg font-semibold tracking-tight',
+        className,
+      )}
+    >
+      <BrandMark />
       <span translate="no">CivicFlow AI</span>
     </Link>
   )

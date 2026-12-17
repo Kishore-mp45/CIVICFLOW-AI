@@ -39,6 +39,7 @@ from app.schemas.work_orders import (
     FeedbackOut,
     ManualAssignRequest,
     ReopenRequest,
+    SiteInspectionRequest,
     WorkOrderDetail,
     WorkOrderNoteCreate,
     WorkOrderNoteOut,
@@ -268,6 +269,24 @@ def complete_work_order(
         actor=access.user,
         resolution_note=resolution_note,
         photo_file=photo_file,
+    )
+    return WorkOrderDetail(**service.get_work_order_detail(db, access.context, wo.id))
+
+
+@router.post("/work-orders/{work_order_id}/inspection")
+def record_site_inspection(
+    work_order_id: int,
+    body: SiteInspectionRequest,
+    db: DbSession,
+    access: UpdateWorkOrders,
+) -> WorkOrderDetail:
+    """Officer records unknown priority factors after checking the site."""
+    wo = service.record_site_inspection(
+        db,
+        access.context,
+        work_order_id=work_order_id,
+        actor=access.user,
+        ratings=body.ratings,
     )
     return WorkOrderDetail(**service.get_work_order_detail(db, access.context, wo.id))
 

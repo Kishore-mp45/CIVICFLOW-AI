@@ -25,6 +25,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
+import { StatusRoute } from '@/features/complaints/StatusRoute'
 import { ResolutionActionsCard } from '@/features/feedback/ResolutionActionsCard'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { formatDateTime } from '@/utils/format'
@@ -331,7 +332,7 @@ export default function ComplaintDetailPage() {
   if (!complaint) return <LoadingState label="Loading your complaint" />
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-6">
+    <div className="mx-auto flex max-w-5xl flex-col gap-6">
       <div>
         <Link to="/citizen" className="text-sm text-primary underline underline-offset-4">
           Back to my complaints
@@ -341,6 +342,8 @@ export default function ComplaintDetailPage() {
           <StatusBadge status={complaint.status} />
         </div>
       </div>
+
+      <StatusRoute status={complaint.status} />
 
       {state?.justSent ? (
         <Alert variant="success" role="status">
@@ -379,62 +382,75 @@ export default function ComplaintDetailPage() {
         <ResolutionActionsCard complaint={complaint} timeline={timeline} onUpdated={load} />
       ) : null}
 
-      <section
-        aria-labelledby="details"
-        className="flex flex-col gap-2 rounded-lg border bg-card p-4"
-      >
-        <h2 id="details" className="text-lg">
-          What you reported
-        </h2>
-        <p className="whitespace-pre-wrap">
-          {complaint.description || 'You sent files without a written description.'}
-        </p>
-        {complaint.category ? (
-          <p className="text-sm text-muted-foreground">Type: {complaint.category.name}</p>
-        ) : null}
-        {complaint.address_text ? (
-          <p className="text-sm text-muted-foreground">{complaint.address_text}</p>
-        ) : null}
-        <p className="text-sm text-muted-foreground">
-          Location: {complaint.latitude.toFixed(5)}, {complaint.longitude.toFixed(5)}
-        </p>
-        {complaint.files.some((file) => file.purpose !== 'completion_evidence') ? (
-          <ul className="mt-2 flex flex-col gap-1">
-            {complaint.files
-              .filter((file) => file.purpose !== 'completion_evidence')
-              .map((file) => (
-                <li key={file.id}>
-                  <a
-                    className="inline-flex items-center gap-2 text-primary underline underline-offset-4"
-                    href={fileUrl(file.id)}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    <FileIcon aria-hidden="true" className="size-4" />
-                    {file.original_name}{' '}
-                    <span className="text-sm text-muted-foreground no-underline">
-                      ({formatSize(file.size_bytes)})
-                    </span>
-                  </a>
-                </li>
-              ))}
-          </ul>
-        ) : null}
-      </section>
+      <div className="grid items-start gap-6 lg:grid-cols-[3fr_2fr]">
+        <section
+          aria-labelledby="details"
+          className="flex min-w-0 flex-col gap-2 rounded-2xl border bg-card p-5 shadow-card"
+        >
+          <h2 id="details" className="text-lg">
+            What you reported
+          </h2>
+          <p className="whitespace-pre-wrap">
+            {complaint.description || 'You sent files without a written description.'}
+          </p>
+          {complaint.category ? (
+            <p className="text-sm text-muted-foreground">Type: {complaint.category.name}</p>
+          ) : null}
+          {complaint.address_text ? (
+            <p className="text-sm text-muted-foreground">{complaint.address_text}</p>
+          ) : null}
+          <p className="text-sm text-muted-foreground">
+            Location: {complaint.latitude.toFixed(5)}, {complaint.longitude.toFixed(5)}
+          </p>
+          {complaint.files.some((file) => file.purpose !== 'completion_evidence') ? (
+            <ul className="mt-2 flex flex-col gap-1">
+              {complaint.files
+                .filter((file) => file.purpose !== 'completion_evidence')
+                .map((file) => (
+                  <li key={file.id}>
+                    <a
+                      className="inline-flex items-center gap-2 text-primary underline underline-offset-4"
+                      href={fileUrl(file.id)}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <FileIcon aria-hidden="true" className="size-4" />
+                      {file.original_name}{' '}
+                      <span className="text-sm text-muted-foreground no-underline">
+                        ({formatSize(file.size_bytes)})
+                      </span>
+                    </a>
+                  </li>
+                ))}
+            </ul>
+          ) : null}
+        </section>
 
-      <section aria-labelledby="progress" className="flex flex-col gap-3">
-        <h2 id="progress" className="text-lg">
-          Progress
-        </h2>
-        <ol className="flex flex-col gap-3 border-l-2 pl-4">
-          {timeline.map((event) => (
-            <li key={event.id}>
-              <p>{event.message}</p>
-              <p className="text-sm text-muted-foreground">{formatDateTime(event.created_at)}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
+        <section
+          aria-labelledby="progress"
+          className="flex flex-col gap-4 rounded-2xl border bg-card p-5 shadow-card"
+        >
+          <h2 id="progress" className="text-lg">
+            Progress
+          </h2>
+          <ol className="flex flex-col">
+            {timeline.map((event) => (
+              <li key={event.id} className="group relative pb-5 pl-6 last:pb-0">
+                <span
+                  aria-hidden="true"
+                  className="absolute top-4 bottom-0 left-[5px] w-0.5 bg-border group-last:hidden"
+                />
+                <span
+                  aria-hidden="true"
+                  className="absolute top-1.5 left-0 size-3 rounded-full border-2 border-primary bg-card group-last:bg-primary"
+                />
+                <p>{event.message}</p>
+                <p className="text-sm text-muted-foreground">{formatDateTime(event.created_at)}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+      </div>
 
       {WITHDRAWABLE.includes(complaint.status) ? (
         <div>

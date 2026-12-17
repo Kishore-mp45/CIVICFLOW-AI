@@ -1,6 +1,6 @@
-import { BellIcon, LogOutIcon } from 'lucide-react'
+import { BellIcon, LogOutIcon, MenuIcon, XIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 
 import { getUnreadNotificationCount } from '@/api/analytics'
 import { ROLE_LABELS, homePathFor, portalsFor } from '@/auth/roles'
@@ -10,13 +10,27 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
 import { Brand } from './Brand'
+import { PORTAL_ICONS, SECTIONS } from './navigation'
 import { SkipLink } from './SkipLink'
+
+function navClass({ isActive }) {
+  return cn(
+    'flex min-h-11 items-center gap-3 rounded-lg px-3 text-[0.95rem] font-medium text-ink-muted transition-colors hover:bg-white/10 hover:text-ink-foreground',
+    isActive && 'bg-white/12 text-ink-foreground shadow-[inset_3px_0_0_var(--signal)]',
+  )
+}
 
 /** Frame for every signed-in page: navigation for the user's role, notifications, sign out. */
 export function PortalLayout() {
   const { user, logout } = useAuth()
   const portals = portalsFor(user.role)
   const [unreadCount, setUnreadCount] = useState(0)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const { pathname } = useLocation()
+  const current =
+    portals.find((portal) => pathname.startsWith(portal.path)) ??
+    portals.find((portal) => portal.path === homePathFor(user.role))
+  const sections = SECTIONS[current?.key] ?? []
 
   useEffect(() => {
     let active = true
@@ -40,43 +54,52 @@ export function PortalLayout() {
     }
   }, [user.id])
 
+  const closeMenu = () => setMenuOpen(false)
+
   return (
-    <div className="flex min-h-svh flex-col">
+    <div className="flex min-h-svh flex-col lg:flex-row">
       <SkipLink />
-      <header className="border-b bg-card">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-1 px-4 py-2">
+      <header className="bg-ink text-ink-foreground lg:sticky lg:top-0 lg:flex lg:h-svh lg:w-64 lg:shrink-0 lg:flex-col lg:overflow-y-auto">
+        <div className="flex items-center justify-between gap-3 px-4 py-3 lg:px-5 lg:py-5">
           <Brand to={homePathFor(user.role)} />
-          <nav aria-label="Main" className="order-last w-full sm:order-none sm:w-auto sm:flex-1">
-            <ul className="flex flex-wrap gap-1">
-              {portals.map((portal) => (
-                <li key={portal.key}>
-                  <NavLink
-                    to={portal.path}
-                    className={({ isActive }) =>
-                      cn(
-                        'flex min-h-11 items-center rounded-md px-3 font-medium text-foreground hover:bg-muted',
-                        isActive && 'bg-secondary text-secondary-foreground',
-                      )
-                    }
-                  >
-                    {portal.label}
-                  </NavLink>
-                </li>
-              ))}
+          <button
+            type="button"
+            className="flex size-11 items-center justify-center rounded-lg hover:bg-white/10 lg:hidden"
+            aria-expanded={menuOpen}
+            aria-controls="app-menu"
+            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            {menuOpen ? <XIcon aria-hidden="true" /> : <MenuIcon aria-hidden="true" />}
+          </button>
+        </div>
+
+        <div
+          id="app-menu"
+          className={cn('flex flex-1 flex-col gap-6 px-3 pb-4', !menuOpen && 'max-lg:hidden')}
+        >
+          <nav aria-label="Main">
+            <ul className="flex flex-col gap-1">
+              {portals.map((portal) => {
+                const Icon = PORTAL_ICONS[portal.key]
+                return (
+                  <li key={portal.key}>
+                    <NavLink to={portal.path} end className={navClass} onClick={closeMenu}>
+                      <Icon aria-hidden="true" className="size-4.5" />
+                      {portal.label}
+                    </NavLink>
+                  </li>
+                )
+              })}
               <li>
-                <NavLink
-                  to="/notifications"
-                  className={({ isActive }) =>
-                    cn(
-                      'flex min-h-11 items-center gap-2 rounded-md px-3 font-medium text-foreground hover:bg-muted',
-                      isActive && 'bg-secondary text-secondary-foreground',
-                    )
-                  }
-                >
-                  <BellIcon aria-hidden="true" className="size-4" />
+                <NavLink to="/notifications" className={navClass} onClick={closeMenu}>
+                  <BellIcon aria-hidden="true" className="size-4.5" />
                   Notifications
                   {unreadCount > 0 ? (
-                    <Badge variant="secondary" aria-label={`${unreadCount} unread notifications`}>
+                    <Badge
+                      className="ml-auto bg-signal text-signal-foreground"
+                      aria-label={`${unreadCount} unread notifications`}
+                    >
                       {unreadCount}
                     </Badge>
                   ) : null}
@@ -84,14 +107,45 @@ export function PortalLayout() {
               </li>
             </ul>
           </nav>
-          <div className="ml-auto flex items-center gap-3">
-            <div className="hidden text-right text-sm leading-tight sm:block">
-              <p className="max-w-64 truncate font-medium" title={user.email}>
-                {user.email}
+
+          {sections.length > 0 ? (
+            <nav aria-label="Sections">
+              <p className="px-3 pb-2 text-xs font-semibold tracking-widest text-ink-muted uppercase">
+                {current.key === 'citizen' ? 'Actions' : current.label}
               </p>
-              <p className="text-muted-foreground">{ROLE_LABELS[user.role] ?? user.role}</p>
+              <ul className="flex flex-col gap-1">
+                {sections.map(({ to, label, icon: Icon }) => (
+                  <li key={to}>
+                    <NavLink to={to} className={navClass} onClick={closeMenu}>
+                      <Icon aria-hidden="true" className="size-4.5" />
+                      {label}
+                    </NavLink>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ) : null}
+
+          <div className="mt-auto flex flex-col gap-3 border-t border-white/15 pt-4">
+            <div className="flex items-center gap-3 px-2">
+              <span
+                aria-hidden="true"
+                className="flex size-9 shrink-0 items-center justify-center rounded-full bg-signal font-heading font-semibold text-signal-foreground uppercase"
+              >
+                {user.email.slice(0, 1)}
+              </span>
+              <div className="min-w-0 text-sm leading-tight">
+                <p className="truncate font-medium" title={user.email}>
+                  {user.email}
+                </p>
+                <p className="text-ink-muted">{ROLE_LABELS[user.role] ?? user.role}</p>
+              </div>
             </div>
-            <Button variant="outline" onClick={logout}>
+            <Button
+              variant="ghost"
+              className="justify-start text-ink-muted hover:bg-white/10 hover:text-ink-foreground"
+              onClick={logout}
+            >
               <LogOutIcon aria-hidden="true" data-icon="inline-start" />
               Sign out
             </Button>
@@ -101,7 +155,7 @@ export function PortalLayout() {
       <main
         id="main-content"
         tabIndex={-1}
-        className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 outline-none sm:py-8"
+        className="mx-auto w-full max-w-6xl min-w-0 flex-1 px-4 py-6 outline-none sm:px-6 sm:py-8 lg:px-10 lg:py-10"
       >
         <Outlet />
       </main>

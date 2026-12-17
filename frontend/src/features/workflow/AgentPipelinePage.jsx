@@ -1,3 +1,4 @@
+import { priorityLabel } from '@/utils/priority'
 import {
   ActivityIcon,
   AlertTriangleIcon,
@@ -292,7 +293,7 @@ export default function AgentPipelinePage() {
                       ) : null}
                       {run.priority_level ? (
                         <Badge className={PRIORITY_TONES[run.priority_level] ?? ''}>
-                          {formatCode(run.priority_level)}
+                          {priorityLabel(run.priority_level)}
                         </Badge>
                       ) : null}
                     </div>
@@ -356,7 +357,7 @@ export default function AgentPipelinePage() {
                           <StatusBadge status={trace.complaint_status} />
                           {trace.priority_level ? (
                             <Badge className={PRIORITY_TONES[trace.priority_level] ?? ''}>
-                              {formatCode(trace.priority_level)} priority
+                              {priorityLabel(trace.priority_level)}
                               {trace.priority_score != null
                                 ? ` (${Number(trace.priority_score).toFixed(0)}/100)`
                                 : ''}

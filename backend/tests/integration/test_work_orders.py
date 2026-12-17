@@ -21,7 +21,7 @@ from app.services import work_order as service
 from app.support.files.storage import LocalFileStorage
 from tests.conftest import make_user
 from tests.integration.test_agents import no_policies  # noqa: F401  (autouse fixture)
-from tests.integration.test_workflow import Case
+from tests.integration.test_workflow import Case, with_answer
 
 pytestmark = pytest.mark.integration
 
@@ -217,3 +217,38 @@ def test_duplicates_return_to_staff_when_their_primary_is_closed(db: Session, en
     assert tuple(row) == ("UNDER_REVIEW", None)
     task = db.scalars(select(ReviewTask).where(ReviewTask.complaint_id == child.id)).one()
     assert task.reasons == ["primary_complaint_closed"]
+
+
+def test_unknown_factors_go_to_site_inspection_and_rescore(db: Session) -> None:
+    high = {"rating": "high", "reason": "Stated."}
+    answers = with_answer(
+        "PrioritizationLLMOutput",
+        factor_ratings={"severity": high, "safety_risk": high, "location_sensitivity": high},
+    )
+    case = Field(db)
+    case.advance(answers)
+    task = case.open_task()
+    assert "missing_factor" in task.reasons
+    with pytest.raises(ValidationFailedError):  # staff must deal with the unknowns
+        case.decide("approve")
+    case.decide("edit", edits={"site_inspection": True})
+    case.resume(task, answers)
+    approval = case.open_task()
+    case.decide("approve")
+    case.resume(approval, answers)
+
+    [work_order] = case.work_orders()
+    department = db.get(Department, work_order.department_id)
+    worker = make_user(db, "site@example.org", role="officer", department=department)
+    provisional = work_order.priority_level
+
+    def inspect(values: dict[str, str]) -> WorkOrder:
+        return service.record_site_inspection(
+            db, context(worker), work_order_id=work_order.id, actor=worker, ratings=values
+        )
+
+    with pytest.raises(ValidationFailedError):  # a known factor cannot be changed here
+        inspect({"severity": "none"})
+    assert inspect({"duration": "none", "people_affected": "none"}).priority_level != provisional
+    with pytest.raises(ConflictError):
+        inspect({"duration": "high"})

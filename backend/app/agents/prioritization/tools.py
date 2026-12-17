@@ -12,9 +12,21 @@ from app.db.models.complaints import Complaint, DuplicateCandidate
 from app.db.models.workflow import PriorityAssessment
 from app.schemas.configuration import ScoringConfig
 from app.services.scoring import FactorRatingInput, ScoringResult
-from app.workflow.state import WorkflowState
+from app.support.gis.coordinates import GeoPoint
+from app.support.gis.nearby import search_nearby_complaints
+from app.workflow.state import WorkflowState, effective_category_id, effective_location
 
-MEASURABLE_FACTORS = frozenset({"report_count", "sensitive_place_nearby"})
+MEASURABLE_FACTORS = frozenset({"report_count", "sensitive_place_nearby", "recurrence"})
+
+# Left out of the weighted average when unknown.
+OPTIONAL_FACTORS = frozenset({"environmental_conditions"})
+
+# The model may say nothing about these. Unless optional, an unknown one sends the complaint to
+# staff, who fill it in or have the department check it on site.
+UNSTATED_FACTORS = OPTIONAL_FACTORS | {"location_sensitivity", "people_affected", "duration"}
+
+# A problem that was fixed and has come back.
+_FIXED_STATUSES = frozenset({"RESOLVED", "CLOSED"})
 
 SensitivePlaceLookup = Callable[[Session, WorkflowState], FactorRatingInput | str | bool | None]
 
@@ -123,6 +135,49 @@ def _resolve_sensitive_place(
     )
 
 
+def _resolve_recurrence(
+    session: Session, state: WorkflowState, scoring_config: ScoringConfig
+) -> FactorRatingInput:
+    """Count earlier fixed complaints of the same category at this place (PostGIS)."""
+    location = effective_location(state)
+    latitude, longitude = location.get("latitude"), location.get("longitude")
+    category_id = effective_category_id(state)
+    if latitude is None or longitude is None or category_id is None:
+        return FactorRatingInput(
+            reason="Location or category is unknown, so recurrence cannot be checked.",
+            unavailable=True,
+        )
+
+    nearby = search_nearby_complaints(
+        session,
+        point=GeoPoint(latitude=float(latitude), longitude=float(longitude)),
+        radius_m=scoring_config.recurrence_distance_m,
+        category_id=category_id,
+        since_days=scoring_config.recurrence_window_days,
+        exclude_complaint_id=_extract_complaint_id(state),
+    )
+    count = sum(
+        match.complaint.status in _FIXED_STATUSES
+        for match in (*nearby.open_matches, *nearby.closed_matches)
+    )
+    rating, fallback = (
+        ("none", 0.0),
+        ("low", 0.33),
+        ("medium", 0.66),
+        ("high", 1.0),
+    )[min(count, 3)]
+    return _rating_with_fallback(
+        scoring_config,
+        rating=rating,
+        fallback_numeric=fallback,
+        reason=(
+            f"{count} fixed complaint(s) of this category within "
+            f"{scoring_config.recurrence_distance_m:g} m in the last "
+            f"{scoring_config.recurrence_window_days} days."
+        ),
+    )
+
+
 def gather_measurable_factors(
     session: Session,
     state: WorkflowState,
@@ -152,6 +207,9 @@ def gather_measurable_factors(
             reason=f"{confirmed_count} confirmed duplicate report(s) linked to this complaint.",
         )
 
+    if weights.get("recurrence", 0) > 0:
+        factors["recurrence"] = _resolve_recurrence(session, state, scoring_config)
+
     if weights.get("sensitive_place_nearby", 0) > 0:
         factors["sensitive_place_nearby"] = _resolve_sensitive_place(
             session,
@@ -171,7 +229,8 @@ def persist_priority_assessment(
     scoring_result: ScoringResult,
 ) -> None:
     """Persist a valid ``PriorityAssessment`` row, marking any earlier assessment non-current."""
-    if workflow_run_id is None or scoring_result.missing_factors:
+    # With a factor still unknown the score is provisional; its `factors` say which.
+    if workflow_run_id is None or not scoring_result.has_value:
         return
 
     existing = session.scalars(

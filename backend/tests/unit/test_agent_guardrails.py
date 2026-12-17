@@ -66,7 +66,11 @@ def test_scoring_repeats_and_never_counts_a_missing_factor_as_zero() -> None:
     factors = {
         "severity": FactorRatingInput(rating="high"),
         "safety_risk": FactorRatingInput(rating="high"),
-        "sensitive_place_nearby": FactorRatingInput(unavailable=True),
+        "recurrence": FactorRatingInput(rating="high"),
+        "location_sensitivity": FactorRatingInput(unavailable=True),
+        "people_affected": FactorRatingInput(unavailable=True),
+        "duration": FactorRatingInput(unavailable=True),
+        "environmental_conditions": FactorRatingInput(unavailable=True),
     }
     first = calculate_priority(config, 1, factors)
     assert first == calculate_priority(config, 1, factors)

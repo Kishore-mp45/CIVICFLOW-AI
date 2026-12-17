@@ -16,7 +16,7 @@ export const UPLOAD_LIMITS = {
     label: 'recordings',
     max: 1,
     maxBytes: 25 * MB,
-    types: ['audio/mpeg', 'audio/wav', 'audio/x-wav', 'audio/mp4', 'audio/x-m4a'],
+    types: ['audio/mpeg', 'audio/wav', 'audio/x-wav', 'audio/mp4', 'audio/x-m4a', 'audio/webm'],
   },
   document: {
     label: 'documents',
@@ -25,12 +25,14 @@ export const UPLOAD_LIMITS = {
     types: [
       'application/pdf',
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'text/plain',
+      'text/markdown',
     ],
   },
 }
 
 export const MAX_DESCRIPTION = 5000
-export const ACCEPT = '.jpg,.jpeg,.png,.webp,.mp3,.wav,.m4a,.pdf,.docx'
+export const ACCEPT = '.jpg,.jpeg,.png,.webp,.mp3,.wav,.m4a,.webm,.pdf,.docx,.txt,.md'
 
 const EXTENSION_KIND = {
   jpg: 'image',
@@ -40,8 +42,11 @@ const EXTENSION_KIND = {
   mp3: 'audio',
   wav: 'audio',
   m4a: 'audio',
+  webm: 'audio',
   pdf: 'document',
   docx: 'document',
+  txt: 'document',
+  md: 'document',
 }
 
 export function kindOf(file) {
@@ -54,7 +59,7 @@ export function checkFiles(files) {
   for (const file of files) {
     const kind = kindOf(file)
     if (!kind) {
-      return `${file.name} is not a supported file. Use a photo, a recording (MP3, WAV, M4A) or a PDF or Word document.`
+      return `${file.name} is not a supported file. Use a photo, a recording (MP3, WAV, M4A, WebM) or a document (PDF, Word, TXT, MD).`
     }
     const rule = UPLOAD_LIMITS[kind]
     counts[kind] += 1

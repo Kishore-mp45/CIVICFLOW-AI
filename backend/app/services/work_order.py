@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
@@ -24,6 +24,7 @@ from app.db.models import (
     Complaint,
     ComplaintEvent,
     ComplaintFile,
+    ConfigVersion,
     Department,
     InformationRequest,
     Notification,
@@ -49,7 +50,9 @@ from app.repositories import complaints as complaints_repo
 from app.repositories import work_orders as work_orders_repo
 from app.repositories.pagination import Page, paginate
 from app.repositories.scope import ScopeContext
-from app.services import audit, lifecycle, notification
+from app.schemas.configuration import ScoringConfig
+from app.services import audit, lifecycle, notification, scoring
+from app.services.scoring import FactorRatingInput
 from app.support.files.storage import FileStorage, new_storage_key, sha256_hex
 from app.support.files.validation import CheckedFile, IncomingFile, UploadProblemError, check_files
 
@@ -750,6 +753,82 @@ def start_work_order(
     )
     session.commit()
     session.refresh(wo)
+    return wo
+
+
+def record_site_inspection(
+    session: Session,
+    context: ScopeContext,
+    *,
+    work_order_id: int,
+    actor: User,
+    ratings: Mapping[str, str],
+) -> WorkOrder:
+    """The department records factors nobody knew, and Python recalculates the priority.
+
+    Only unknown factors can be filled in. A staff override keeps the level (BR-13).
+    """
+    wo = _lock_work_order(session, context, work_order_id)
+    if wo.status not in ("OPEN", "IN_PROGRESS"):
+        raise ConflictError("This work order is already closed.", code="invalid_status")
+    assessment = session.scalars(
+        select(PriorityAssessment)
+        .where(
+            PriorityAssessment.complaint_id == wo.complaint_id,
+            PriorityAssessment.is_current.is_(True),
+        )
+        .with_for_update()
+    ).first()
+    unknown = {
+        name
+        for name, data in (assessment.factors if assessment else {}).items()
+        if data.get("missing")
+    }
+    version = session.get(ConfigVersion, assessment.config_version_id) if assessment else None
+    if assessment is None or version is None or not unknown:
+        raise ConflictError("Nothing is left to inspect.", code="nothing_to_inspect")
+    config = ScoringConfig.model_validate(version.content)
+    if not ratings or not set(ratings) <= unknown:
+        raise ValidationFailedError(fields={"ratings": "Rate only the unknown factors."})
+    if not set(ratings.values()) <= set(config.rating_scale):
+        raise ValidationFailedError(fields={"ratings": "Choose a rating from the list."})
+
+    inputs = {
+        name: FactorRatingInput(
+            rating=data.get("rating"),
+            numeric_value=data.get("value"),
+            reason=str(data.get("reason") or ""),
+            unavailable=bool(data.get("unavailable")),
+        )
+        for name, data in assessment.factors.items()
+    }
+    for name, rating in ratings.items():
+        inputs[name] = FactorRatingInput(rating=rating, reason="Recorded at site inspection.")
+    result = scoring.calculate_priority(config, version.id, inputs)
+
+    before = {"priority_level": wo.priority_level, "score": float(assessment.score)}
+    assessment.factors = dict(result.factors)
+    assessment.score = result.score
+    assessment.level = result.level
+    complaint = session.get(Complaint, wo.complaint_id)
+    if complaint is not None and assessment.override_level is None:
+        complaint.priority_score = result.score
+        complaint.priority_level = result.level
+        wo.priority_level = result.level
+    audit.record(
+        session,
+        action="work_order.site_inspection",
+        entity_type="work_order",
+        entity_id=wo.id,
+        actor=actor,
+        before=before,
+        after={
+            "ratings": dict(ratings),
+            "priority_level": wo.priority_level,
+            "score": float(result.score),
+        },
+    )
+    session.commit()
     return wo
 
 

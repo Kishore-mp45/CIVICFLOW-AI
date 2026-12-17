@@ -492,6 +492,12 @@ The complaint and work order statuses change together in one transaction. Reassi
 | Public safety risk | LLM rating from description and evidence | [PC-05] |
 | Sensitive location nearby, such as a school or hospital | PostGIS distance, if the data is supplied | [PC-05] |
 | Number of linked reports | Count of confirmed duplicates | [PC-05] |
+| Number of people affected | LLM rating from description and evidence | [PC-05] |
+| Duration of the issue | LLM rating, only when the complaint says how long | [PC-05] |
+| Recurrence | PostGIS count of fixed complaints of the same category at the same place | [PC-05] |
+| Environmental conditions | LLM rating of reported conditions such as rain or flooding | [PC-05] |
+
+**Added by the project owner on 2026-12-17.** The sample configuration uses these weights (not confirmed by the municipality): severity 3, public safety risk 3, location sensitivity 2, people affected 2, duration 1, recurrence 1, linked reports 1, environmental conditions 1. Location sensitivity is rated from the complaint text and evidence and from schools, colleges, hospitals, clinics, bus stops and markets near the location in OpenStreetMap; the map can raise the rating but never lower it. If location sensitivity, people affected or duration is unknown, the complaint goes to municipal staff review. Staff fill in what they know, or send it on for site inspection, where the department officer records the missing ratings and the score is calculated again. The citizen is not asked automatically; staff can still use a request for information. Only environmental conditions is optional. Levels are shown as P0 Critical, P1 High, P2 Medium and P3 Low.
 
 **Scoring rules**
 

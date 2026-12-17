@@ -13,6 +13,8 @@ from app.agents.prioritization.prompt import PROMPT_VERSION, SYSTEM_PROMPT, buil
 from app.agents.prioritization.schema import PrioritizationLLMOutput
 from app.agents.prioritization.tools import (
     MEASURABLE_FACTORS,
+    OPTIONAL_FACTORS,
+    UNSTATED_FACTORS,
     SensitivePlaceLookup,
     gather_measurable_factors,
     persist_priority_assessment,
@@ -22,6 +24,8 @@ from app.llm.client import LLMClientAPI, model_for_agent
 from app.schemas.configuration import ScoringConfig
 from app.services import configuration, scoring
 from app.services.scoring import FactorRatingInput
+from app.support.gis.coordinates import GeoPoint
+from app.support.gis.places import find_places, rate_places
 from app.workflow.state import (
     WorkflowState,
     effective_category_id,
@@ -132,6 +136,38 @@ def _normalize_llm_factor_ratings(
     return ratings
 
 
+_RATING_RANK = {"none": 0, "low": 1, "medium": 2, "high": 3}
+
+
+def _add_map_places(
+    ratings: dict[str, FactorRatingInput], state: WorkflowState, settings: Settings
+) -> None:
+    """Raise `location_sensitivity` to what the map shows is nearby (never lower it)."""
+    location = effective_location(state)
+    latitude, longitude = location.get("latitude"), location.get("longitude")
+    if latitude is None or longitude is None:
+        return
+    found = find_places(settings, GeoPoint(latitude=float(latitude), longitude=float(longitude)))
+    if found is None:
+        return
+    mapped = rate_places(found)
+    current = ratings.get("location_sensitivity")
+    said = current.rating if current is not None else None
+    if said is not None and _RATING_RANK.get(said, 0) >= _RATING_RANK[mapped]:
+        return
+    nearest = ", ".join(
+        f"{p.name or p.kind.replace('_', ' ')} ({p.distance_m:.0f} m)" for p in found[:3]
+    )
+    ratings["location_sensitivity"] = FactorRatingInput(
+        rating=mapped,
+        reason=(
+            f"OpenStreetMap: {nearest}."
+            if nearest
+            else "OpenStreetMap shows no school, hospital, bus stop or market nearby."
+        ),
+    )
+
+
 def run_prioritization_agent(
     state: WorkflowState,
     *,
@@ -191,7 +227,11 @@ def run_prioritization_agent(
 
         def _require_every_factor(output: PrioritizationLLMOutput) -> PrioritizationLLMOutput:
             rated = _normalize_llm_factor_ratings(output, qualitative_factors)
-            omitted = [name for name in qualitative_factors if name not in rated]
+            omitted = [
+                name
+                for name in qualitative_factors
+                if name not in rated and name not in UNSTATED_FACTORS
+            ]
             if omitted:
                 raise ValueError(
                     f"factor_ratings must include {', '.join(omitted)}; "
@@ -227,6 +267,15 @@ def run_prioritization_agent(
         llm_output = PrioritizationLLMOutput(factor_ratings={}, confidence=1.0)
 
     llm_ratings = _normalize_llm_factor_ratings(llm_output, qualitative_factors)
+    for name in OPTIONAL_FACTORS.intersection(qualitative_factors):
+        item = llm_ratings.get(name)
+        if item is None or item.rating is None:
+            llm_ratings[name] = FactorRatingInput(
+                reason=(item.reason if item else "") or "The complaint does not say.",
+                unavailable=True,
+            )
+    if "location_sensitivity" in qualitative_factors:
+        _add_map_places(llm_ratings, state, settings)
     measurable_ratings = gather_measurable_factors(
         session,
         state,
@@ -261,11 +310,7 @@ def run_prioritization_agent(
         factor_inputs,
     )
 
-    if (
-        complaint_id is not None
-        and workflow_run_id is not None
-        and not scoring_result.missing_factors
-    ):
+    if complaint_id is not None and workflow_run_id is not None:
         persist_priority_assessment(
             session,
             complaint_id=complaint_id,

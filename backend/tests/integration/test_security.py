@@ -65,6 +65,7 @@ RULES: dict[str, str] = {
     "POST /work-orders/{}/start": "officer",
     "POST /work-orders/{}/complete": "officer",
     "POST /work-orders/{}/return": "officer",
+    "POST /work-orders/{}/inspection": "officer",
     "GET /reviews": DECIDERS,
     "GET /reviews/{}": DECIDERS,
     "POST /reviews/{}/decision": DECIDERS,

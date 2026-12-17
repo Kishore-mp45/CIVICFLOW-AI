@@ -25,7 +25,7 @@ CivicFlow AI does the reading and drafting, and leaves the decisions to people. 
 
 > [!NOTE]
 > **Project status: working prototype, not production ready.**
-> The application works end to end and passes its automated tests, but the AI agents have so far run only with a scripted test model, not a live Gemini or Claude model. All sample departments, areas, policies and scoring values are fictional. See [Project status](#-project-status).
+> The application works end to end and passes its automated tests, and the five agents run on `openai/gpt-oss-120b` through Groq. Their accuracy has not yet been measured. All sample departments, areas, policies and scoring values are fictional. See [Project status](#-project-status).
 
 ## ✨ Features
 
@@ -45,6 +45,8 @@ CivicFlow AI does the reading and drafting, and leaves the decisions to people. 
 - 🧮 **Explainable priority:** the score is calculated by Python from agent ratings, never invented by the model
 - 🧾 **Accountability:** append-only audit trail of AI results, human decisions and status changes
 - 🔒 **Security:** four-role access control, record-level scoping, CSRF protection, rate limits and upload validation
+
+**Interface.** A public landing page at `/` (signed-in users go straight to their portal), one design system across all four portals, and layouts for desktop, tablet and phone. Design tokens are in `frontend/src/index.css`; headings use the self-hosted Bricolage Grotesque font.
 
 ## ⚙️ How it works
 
@@ -96,7 +98,7 @@ Complaints can also end as rejected, duplicate or withdrawn.
 |---|---|
 | Frontend | React, Vite (JavaScript), Tailwind CSS, shadcn/ui, React Router, Axios, React Leaflet, Recharts |
 | Backend | Python 3.11, FastAPI, Pydantic, SQLAlchemy 2, GeoAlchemy2, Alembic |
-| AI orchestration | LangGraph, LangChain; Gemini or Claude |
+| AI orchestration | LangGraph, LangChain; Groq `openai/gpt-oss-120b` (Gemini and Claude also supported) |
 | Input processing | Sarvam AI (speech, documents, OCR, photos), OpenCV (photo preparation) |
 | Retrieval | ChromaDB, BGE-M3, BM25, Reciprocal Rank Fusion |
 | Data | PostgreSQL + PostGIS, local file storage (development) |
@@ -123,7 +125,7 @@ The project was developed on Windows 11. Commands below work in PowerShell unles
 | Key | Needed for | Without it |
 |---|---|---|
 | `SARVAM_API_KEY` | Reading audio, photos and documents (background worker) | Complaints are accepted and wait in the queue |
-| `GEMINI_API_KEY` or `ANTHROPIC_API_KEY` | The five agents | Complaints go to staff for manual handling |
+| `GROQ_API_KEY` | The five agents | Complaints go to staff for manual handling |
 
 ### Disk space
 
@@ -184,7 +186,7 @@ DATABASE_URL=postgresql+psycopg://civicflow:<password>@localhost:5432/civicflow
 TEST_DATABASE_URL=postgresql+psycopg://civicflow:<password>@localhost:5432/civicflow_test
 JWT_SECRET=<a long random value>
 SARVAM_API_KEY=<your key>
-GEMINI_API_KEY=<your key>      # or ANTHROPIC_API_KEY with LLM_DEFAULT_MODEL=claude:<model>
+GROQ_API_KEY=<your key>
 ```
 
 Generate a secret with `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
@@ -247,7 +249,7 @@ All settings come from environment variables or the root `.env` file, and are va
 | Database | `DATABASE_URL`, `TEST_DATABASE_URL` |
 | Sign-in | `JWT_SECRET`, `JWT_EXPIRY_MINUTES`, `COOKIE_SECURE`, `RATE_LIMIT_*` |
 | Sarvam | `SARVAM_API_KEY`, `SARVAM_STT_MODEL`, `SARVAM_VISION_MODEL` |
-| Agents | `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `LLM_DEFAULT_MODEL` |
+| Agents | `GROQ_API_KEY` (or `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`), `LLM_DEFAULT_MODEL` |
 | Uploads | `FILE_STORAGE_PATH`, `MAX_IMAGES`, `MAX_AUDIO_SECONDS`, `MAX_DOCUMENT_PAGES` |
 | Maps | `VITE_MAP_TILE_URL`, `VITE_MAP_CENTER`, `GEOCODER_*` |
 | Policy search | `CHROMA_HOST`, `CHROMA_PORT`, `RAG_*` |

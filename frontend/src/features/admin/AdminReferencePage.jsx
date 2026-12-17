@@ -58,7 +58,16 @@ const CONFIG_META = {
     description:
       'Factor weights, qualitative rating scale (0–1), and priority level boundaries (medium < high < critical <= 100).',
     fallback: {
-      factor_weights: { severity: 3, safety_risk: 3, report_count: 1, sensitive_place_nearby: 2 },
+      factor_weights: {
+        severity: 3,
+        safety_risk: 3,
+        location_sensitivity: 2,
+        people_affected: 2,
+        duration: 1,
+        recurrence: 1,
+        report_count: 1,
+        environmental_conditions: 1,
+      },
       rating_scale: { none: 0, low: 0.33, medium: 0.66, high: 1 },
       level_boundaries: { medium: 25, high: 50, critical: 75 },
     },

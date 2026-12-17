@@ -1,3 +1,4 @@
+import { priorityLabel, unknownFactors } from '@/utils/priority'
 import {
   BookOpenIcon,
   CameraIcon,
@@ -36,6 +37,7 @@ import { Separator } from '@/components/ui/separator'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
 import { CitationSourceDialog } from '@/features/policies/CitationSourceDialog'
+import { SiteInspectionCard } from '@/features/work-orders/SiteInspectionCard'
 import { StaffActionsCard } from '@/features/work-orders/StaffActionsCard'
 import { useFocusFirstError } from '@/hooks/useFocusFirstError'
 import { usePageTitle } from '@/hooks/usePageTitle'
@@ -553,6 +555,10 @@ export default function WorkOrderDetailPage() {
   const recommendedActions = workOrder.recommended_actions ?? []
   const canReturn =
     !staffView && (workOrder.status === 'OPEN' || workOrder.status === 'IN_PROGRESS')
+  const toInspect =
+    !staffView && (workOrder.status === 'OPEN' || workOrder.status === 'IN_PROGRESS')
+      ? unknownFactors(rawData?.priority_assessment)
+      : []
   const departmentName =
     workOrder.department_name ??
     workOrder.department?.name ??
@@ -572,7 +578,7 @@ export default function WorkOrderDetailPage() {
               <Badge
                 className={TONE_CLASSES[PRIORITY_TONES[workOrder.priority_level] ?? 'neutral']}
               >
-                {formatCode(workOrder.priority_level)} priority
+                {priorityLabel(workOrder.priority_level)}
               </Badge>
             ) : null}
           </div>
@@ -653,6 +659,18 @@ export default function WorkOrderDetailPage() {
           ) : null}
         </CardContent>
       </Card>
+
+      {toInspect.length > 0 ? (
+        <SiteInspectionCard
+          key={toInspect.join()}
+          workOrderId={workOrder.id}
+          names={toInspect}
+          onRecorded={() => {
+            setActionSuccess('Findings saved. The priority was recalculated.')
+            reload()
+          }}
+        />
+      ) : null}
 
       {staffView ? (
         <StaffActionsCard

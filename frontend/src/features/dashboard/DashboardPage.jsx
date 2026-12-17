@@ -1,3 +1,4 @@
+import { priorityLabel } from '@/utils/priority'
 import {
   ActivityIcon,
   AlertCircleIcon,
@@ -67,15 +68,20 @@ function formatLabel(value) {
 
 function KpiCard({ title, value, helper, icon: Icon }) {
   return (
-    <Card>
+    <Card className="relative overflow-hidden">
+      <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-signal" />
       <CardHeader className="pb-2">
         <div className="flex items-center justify-between gap-2">
           <CardDescription className="text-sm font-medium text-foreground">{title}</CardDescription>
-          {Icon ? <Icon aria-hidden="true" className="size-4 text-muted-foreground" /> : null}
+          {Icon ? (
+            <span className="rounded-lg bg-accent p-2 text-accent-foreground">
+              <Icon aria-hidden="true" className="size-4" />
+            </span>
+          ) : null}
         </div>
       </CardHeader>
       <CardContent>
-        <p className="text-3xl font-semibold tracking-tight">{value}</p>
+        <p className="font-heading text-4xl font-bold tracking-tight tabular-nums">{value}</p>
         {helper ? <p className="mt-1 text-xs text-muted-foreground">{helper}</p> : null}
       </CardContent>
     </Card>
@@ -411,18 +417,26 @@ export default function DashboardPage() {
                 renderChart={() => (
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={statusRows} margin={{ top: 8, right: 16, left: 0, bottom: 24 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#cbd5da" />
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
                       <XAxis
                         dataKey="label"
-                        tick={{ fontSize: 12, fill: '#15232b' }}
+                        tick={{ fontSize: 12, fill: 'var(--muted-foreground)' }}
                         interval={0}
                         angle={-20}
                         textAnchor="end"
                         height={56}
                       />
-                      <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: '#15232b' }} />
+                      <YAxis
+                        allowDecimals={false}
+                        tick={{ fontSize: 12, fill: 'var(--muted-foreground)' }}
+                      />
                       <Tooltip />
-                      <Bar dataKey="count" name="Complaints" fill="#0e5a6e" radius={[4, 4, 0, 0]} />
+                      <Bar
+                        dataKey="count"
+                        name="Complaints"
+                        fill="var(--chart-1)"
+                        radius={[4, 4, 0, 0]}
+                      />
                     </BarChart>
                   </ResponsiveContainer>
                 )}
@@ -453,18 +467,26 @@ export default function DashboardPage() {
                       data={categoryRows}
                       margin={{ top: 8, right: 16, left: 0, bottom: 24 }}
                     >
-                      <CartesianGrid strokeDasharray="3 3" stroke="#cbd5da" />
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
                       <XAxis
                         dataKey="label"
-                        tick={{ fontSize: 12, fill: '#15232b' }}
+                        tick={{ fontSize: 12, fill: 'var(--muted-foreground)' }}
                         interval={0}
                         angle={-15}
                         textAnchor="end"
                         height={52}
                       />
-                      <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: '#15232b' }} />
+                      <YAxis
+                        allowDecimals={false}
+                        tick={{ fontSize: 12, fill: 'var(--muted-foreground)' }}
+                      />
                       <Tooltip />
-                      <Bar dataKey="count" name="Complaints" fill="#0a4757" radius={[4, 4, 0, 0]} />
+                      <Bar
+                        dataKey="count"
+                        name="Complaints"
+                        fill="var(--chart-1)"
+                        radius={[4, 4, 0, 0]}
+                      />
                     </BarChart>
                   </ResponsiveContainer>
                 )}
@@ -496,17 +518,23 @@ export default function DashboardPage() {
                         data={dailyRows}
                         margin={{ top: 8, right: 16, left: 0, bottom: 8 }}
                       >
-                        <CartesianGrid strokeDasharray="3 3" stroke="#cbd5da" />
-                        <XAxis dataKey="date" tick={{ fontSize: 12, fill: '#15232b' }} />
-                        <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: '#15232b' }} />
+                        <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
+                        <XAxis
+                          dataKey="date"
+                          tick={{ fontSize: 12, fill: 'var(--muted-foreground)' }}
+                        />
+                        <YAxis
+                          allowDecimals={false}
+                          tick={{ fontSize: 12, fill: 'var(--muted-foreground)' }}
+                        />
                         <Tooltip />
                         <Line
                           type="monotone"
                           dataKey="count"
                           name="Complaints"
-                          stroke="#0e5a6e"
+                          stroke="var(--chart-1)"
                           strokeWidth={2}
-                          dot={{ r: 3, fill: '#0e5a6e' }}
+                          dot={{ r: 3, fill: 'var(--chart-1)' }}
                         />
                       </LineChart>
                     </ResponsiveContainer>
@@ -556,7 +584,9 @@ export default function DashboardPage() {
                       key={item.priority_level}
                       className="flex items-center gap-2 rounded-md border px-3 py-2 text-sm"
                     >
-                      <span className="font-medium">{formatLabel(item.priority_level)}</span>
+                      <span className="font-medium">
+                        {priorityLabel(item.priority_level) || formatLabel(item.priority_level)}
+                      </span>
                       <Badge variant="secondary">{item.count}</Badge>
                     </div>
                   ))}
@@ -578,37 +608,45 @@ export default function DashboardPage() {
               <Card>
                 <CardContent className="flex flex-col gap-4 pt-6">
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <div className="rounded-lg border p-4">
+                    <div className="rounded-xl bg-muted/60 p-4">
                       <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
                         Total workflow runs
                       </p>
-                      <p className="mt-1 text-2xl font-semibold">{ai.total_runs ?? 0}</p>
+                      <p className="mt-1 font-heading text-3xl font-bold tabular-nums">
+                        {ai.total_runs ?? 0}
+                      </p>
                     </div>
-                    <div className="rounded-lg border p-4">
+                    <div className="rounded-xl bg-muted/60 p-4">
                       <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
                         Human review rate
                       </p>
-                      <p className="mt-1 text-2xl font-semibold">{formatRate(ai.review_rate)}</p>
+                      <p className="mt-1 font-heading text-3xl font-bold tabular-nums">
+                        {formatRate(ai.review_rate)}
+                      </p>
                       <p className="mt-0.5 text-xs text-muted-foreground">
                         Share of runs sent for staff review
                       </p>
                     </div>
-                    <div className="rounded-lg border p-4">
+                    <div className="rounded-xl bg-muted/60 p-4">
                       <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
                         Staff override rate
                       </p>
-                      <p className="mt-1 text-2xl font-semibold">{formatRate(ai.override_rate)}</p>
+                      <p className="mt-1 font-heading text-3xl font-bold tabular-nums">
+                        {formatRate(ai.override_rate)}
+                      </p>
                       <p className="mt-0.5 text-xs text-muted-foreground">
                         {ai.override_count ?? 0}{' '}
                         {(ai.override_count ?? 0) === 1 ? 'complaint' : 'complaints'} with a staff
                         change
                       </p>
                     </div>
-                    <div className="rounded-lg border p-4">
+                    <div className="rounded-xl bg-muted/60 p-4">
                       <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
                         Returned work orders
                       </p>
-                      <p className="mt-1 text-2xl font-semibold">{ai.returned_work_orders ?? 0}</p>
+                      <p className="mt-1 font-heading text-3xl font-bold tabular-nums">
+                        {ai.returned_work_orders ?? 0}
+                      </p>
                       <p className="mt-0.5 text-xs text-muted-foreground">
                         Sent back by department officers
                       </p>

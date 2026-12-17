@@ -1,3 +1,4 @@
+import { priorityLabel } from '@/utils/priority'
 import { ArrowRightIcon, RefreshCwIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
@@ -25,10 +26,10 @@ const STATUS_FILTERS = [
 
 const PRIORITY_OPTIONS = [
   { value: 'ALL', label: 'Any priority' },
-  { value: 'critical', label: 'Critical' },
-  { value: 'high', label: 'High' },
-  { value: 'medium', label: 'Medium' },
-  { value: 'low', label: 'Low' },
+  { value: 'critical', label: priorityLabel('critical') },
+  { value: 'high', label: priorityLabel('high') },
+  { value: 'medium', label: priorityLabel('medium') },
+  { value: 'low', label: priorityLabel('low') },
 ]
 
 const SORT_OPTIONS = [
@@ -83,7 +84,7 @@ function WorkOrderStatusBadge({ status }) {
 function PriorityBadge({ level }) {
   if (!level) return null
   const tone = PRIORITY_TONES[level] ?? 'neutral'
-  return <Badge className={TONE_CLASSES[tone]}>{formatCode(level)} priority</Badge>
+  return <Badge className={TONE_CLASSES[tone]}>{priorityLabel(level)}</Badge>
 }
 
 export default function WorkOrdersPage() {

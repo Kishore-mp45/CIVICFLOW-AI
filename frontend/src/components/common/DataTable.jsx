@@ -14,7 +14,7 @@ import {
  * A simple, accessible table.
  * `columns` is a list of { key, header, cell?(row), className? }.
  * It shows placeholder rows while loading and an empty state when there are no rows.
- * On narrow screens the table scrolls sideways instead of squeezing.
+ * On phones each row is shown as a card, with the column name beside each value.
  */
 export function DataTable({
   caption,
@@ -31,33 +31,43 @@ export function DataTable({
   }
 
   return (
-    <div className="rounded-lg border bg-card">
-      <Table aria-busy={loading}>
+    <div className="stack-table overflow-hidden rounded-2xl border bg-card shadow-card">
+      <Table role="table" aria-busy={loading}>
         <TableCaption className="sr-only">{caption}</TableCaption>
-        <TableHeader>
-          <TableRow>
+        <TableHeader role="rowgroup">
+          <TableRow role="row">
             {columns.map((column) => (
-              <TableHead key={column.key} scope="col" className={column.className}>
+              <TableHead
+                key={column.key}
+                role="columnheader"
+                scope="col"
+                className={column.className}
+              >
                 {column.header}
               </TableHead>
             ))}
           </TableRow>
         </TableHeader>
-        <TableBody>
+        <TableBody role="rowgroup">
           {loading
             ? Array.from({ length: skeletonRows }, (_, index) => (
-                <TableRow key={`loading-${index}`}>
+                <TableRow role="row" key={`loading-${index}`}>
                   {columns.map((column) => (
-                    <TableCell key={column.key}>
+                    <TableCell role="cell" key={column.key}>
                       <Skeleton className="h-5 w-full" />
                     </TableCell>
                   ))}
                 </TableRow>
               ))
             : rows.map((row) => (
-                <TableRow key={getRowId(row)}>
+                <TableRow role="row" key={getRowId(row)}>
                   {columns.map((column) => (
-                    <TableCell key={column.key} className={column.className}>
+                    <TableCell
+                      role="cell"
+                      key={column.key}
+                      data-label={typeof column.header === 'string' ? column.header : undefined}
+                      className={column.className}
+                    >
                       {column.cell ? column.cell(row) : row[column.key]}
                     </TableCell>
                   ))}

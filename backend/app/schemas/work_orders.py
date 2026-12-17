@@ -142,6 +142,14 @@ class WorkOrderNoteCreate(BaseModel):
     visibility: NoteVisibility = "internal"
 
 
+class SiteInspectionRequest(BaseModel):
+    """Factors the department checked on site, such as {"duration": "high"}."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ratings: Annotated[dict[str, str], Field(min_length=1, max_length=20)]
+
+
 class WorkOrderReturnRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

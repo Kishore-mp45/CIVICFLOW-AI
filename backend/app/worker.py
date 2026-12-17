@@ -38,6 +38,9 @@ from app.workflow.runner import resume_complaint_workflow, run_complaint_workflo
 logger = logging.getLogger("app.worker")
 ORPHAN_AFTER_SECONDS = 3600
 CLEANUP_EVERY_SECONDS = 600
+# Only folders that hold uploads are cleaned. The storage root can hold other things, such as
+# the ChromaDB data in `storage/chroma`, which no upload record refers to.
+UPLOAD_FOLDERS = ("complaints/", "work_orders/", "policies/")
 
 
 def cleanup_orphan_files(
@@ -50,7 +53,7 @@ def cleanup_orphan_files(
     cutoff = datetime.now(UTC).timestamp() - older_than_seconds
     removed = 0
     for key, modified in list(storage.keys()):
-        if key not in known and modified < cutoff:
+        if key.startswith(UPLOAD_FOLDERS) and key not in known and modified < cutoff:
             storage.delete(key)
             removed += 1
     return removed

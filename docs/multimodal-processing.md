@@ -64,8 +64,8 @@ flagged `unsupported_language`. Document AI and photos are not limited to these 
 | | Allowed | Limit |
 |---|---|---|
 | Photos | JPEG, PNG, WebP | 5 files, 10 MB each, at most 50 megapixels |
-| Recording | MP3, WAV, M4A | 1 file, 25 MB, 5 minutes |
-| Documents | PDF, Word (.docx) | 2 files, 20 MB each, PDF at most 20 pages |
+| Recording | MP3, WAV, M4A, WebM (audio only) | 1 file, 25 MB, 5 minutes |
+| Documents | PDF, Word (.docx), TXT, MD (UTF-8) | 2 files, 20 MB each, PDF at most 20 pages |
 | Text | | 5,000 characters |
 
 A file is judged by what it really is (its first bytes), never by its name or the type the browser
@@ -73,6 +73,22 @@ claims. Refused with a plain reason: empty, unsupported or disguised files, a na
 with the real type, damaged files, password-protected PDFs, PDFs with JavaScript, launch actions or
 embedded files, Word files with macros or an absurd unpacked size, recordings whose length cannot be
 read, and anything over a limit. All limits are settings (`MAX_*` in `.env`).
+
+TXT and MD files are read by the application itself (the first 20,000 characters). Policy
+documents must still be PDF or DOCX. Video is not supported.
+
+## What Sarvam does, and what it does not
+
+| Sarvam does | Done elsewhere |
+|---|---|
+| Speech to text, with language detection | Checking file type, size, duration and page count (Python) |
+| Reading PDF and DOCX, including OCR of scans | Removing photo metadata and resizing (OpenCV) |
+| Describing complaint photos | Reading TXT and MD, tidying typed text (Python) |
+| | Understanding the text: category, location clues, priority inputs (the agent LLM on Groq) |
+| | Finding places and jurisdiction (OpenStreetMap, PostGIS) |
+
+Text is not translated: the agents read it in its original language. There is no separate form
+input other than the web form.
 
 ## Quality flags
 
