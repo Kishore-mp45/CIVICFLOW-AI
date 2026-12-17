@@ -134,3 +134,15 @@ Not in place: malware scanning of uploads, and any check that the wording of a g
 - **Retention:** `uv run python scripts/apply_retention.py` lists citizen files of finished complaints older than `FILE_RETENTION_DAYS` (180); `--apply` deletes them and the text read from them. It does not run by itself. Descriptions, completion photos and workflow checkpoints are kept.
 - **ChromaDB:** the application only accepts a server on this machine (`CHROMA_HOST`). Also start the server with `--host 127.0.0.1`; the application cannot check that.
 - **Malware scanning:** not implemented, by the owner's choice.
+
+## Hallucination controls
+
+| Technique | What enforces it |
+|---|---|
+| Structured output validation | Strict Pydantic schema for all five agents; rejected answers are retried with the error, then go to staff |
+| Evidence grounding | Categories, departments, duplicates and citations must be ones the system supplied; coordinates and web links are refused; measurements and time limits must appear in the complaint or a cited passage (complaint, department and resolution agents) |
+| Confidence thresholds | Below 0.7 goes to staff. The value is reported by the model itself and is not calibrated |
+| Poor evidence | Blurred, dark or unrelated photos, unclear recordings and unreadable documents go to staff |
+| Human review | Every work order is approved by staff during the pilot |
+
+The figure check covers numbers with common units. It does not check other claims, such as a stated cause or material, so staff review is still required.

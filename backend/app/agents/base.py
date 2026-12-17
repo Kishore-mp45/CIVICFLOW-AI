@@ -120,6 +120,71 @@ def fence_untrusted(
     )
 
 
+_UNITS = {
+    "mm": "mm", "cm": "cm", "m": "m", "metre": "m", "meter": "m", "km": "km",
+    "ft": "ft", "foot": "ft", "feet": "ft", "inch": "inch", "inche": "inch",
+    "minute": "minute", "hour": "hour", "hr": "hour", "day": "day", "week": "week",
+    "month": "month", "year": "year", "litre": "litre", "liter": "litre",
+    "kg": "kg", "tonne": "tonne", "percent": "%", "%": "%",
+}  # fmt: skip
+_NUMBER_WORDS = [
+    "one", "two", "three", "four", "five", "six",
+    "seven", "eight", "nine", "ten", "eleven", "twelve",
+]  # fmt: skip
+_WORD_NUMBER_RE = re.compile(rf"\b({'|'.join(_NUMBER_WORDS)})\b", flags=re.IGNORECASE)
+_FIGURE_RE = re.compile(
+    r"(?<![\d.])(\d+(?:\.\d+)?)[\s-]*(%|(?:mm|cm|km|m|metre|meter|ft|foot|feet|inche|inch|minute"
+    r"|hour|hr|day|week|month|year|litre|liter|kg|tonne|percent)s?\b)",
+    flags=re.IGNORECASE,
+)
+
+
+def _digits(text: str) -> str:
+    return _WORD_NUMBER_RE.sub(lambda m: str(_NUMBER_WORDS.index(m[1].lower()) + 1), text)
+
+
+def _figures(text: str) -> list[tuple[float, str, str]]:
+    found = []
+    for match in _FIGURE_RE.finditer(_digits(text)):
+        unit = match[2].lower()
+        unit = _UNITS.get(unit) or _UNITS[unit.removesuffix("s")]
+        found.append((float(match[1]), unit, match[0]))
+    return found
+
+
+def check_figures(outputs: list[str], sources: list[str]) -> None:
+    """Reject a measurement or time limit that the evidence does not contain.
+
+    Sources in other scripts write units in their own words, so for them only the number is
+    compared.
+    """
+    evidence = _digits("\n".join(sources))
+    known = {(number, unit) for number, unit, _ in _figures(evidence)}
+    other_script = any(ch.isalpha() and ord(ch) > 0x24F for ch in evidence)
+    numbers = {float(n) for n in re.findall(r"\d+(?:\.\d+)?", evidence)} if other_script else set()
+    invented = [
+        shown
+        for text in outputs
+        for number, unit, shown in _figures(text)
+        if (number, unit) not in known and number not in numbers
+    ]
+    if invented:
+        raise ValueError(
+            "Remove these figures, which the complaint and cited passages do not state: "
+            + ", ".join(dict.fromkeys(invented))
+        )
+
+
+def evidence_texts(inputs: Any, *extra: Any) -> list[str]:
+    """What the citizen actually supplied, plus any other trusted text."""
+    inputs = inputs or {}
+    texts = [inputs.get("description"), *extra]
+    for part in inputs.get("parts") or []:
+        texts.append(part.get("content"))
+        texts.append(str(part.get("data") or ""))
+    return [str(text) for text in texts if text]
+
+
 def policy_evidence_note(cited: bool, retrieval_error: str | None) -> str:
     """The line added to an agent's text when no policy passage backs it (EC-16)."""
     if cited:

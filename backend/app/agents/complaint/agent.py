@@ -8,7 +8,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.agents.base import run_agent_with_retry
+from app.agents.base import check_figures, evidence_texts, run_agent_with_retry
 from app.agents.complaint.prompt import PROMPT_VERSION, SYSTEM_PROMPT, build_user_prompt
 from app.agents.complaint.schema import ComplaintAgentOutput
 from app.agents.complaint.tools import list_active_categories
@@ -51,6 +51,7 @@ def run_complaint_agent(
     }
 
     def _validate_category(output: ComplaintAgentOutput) -> ComplaintAgentOutput:
+        check_figures([output.summary, *output.details], evidence_texts(inputs))
         name_key = output.category_name.strip().lower()
         if output.category_id is not None:
             if output.category_id not in by_id:

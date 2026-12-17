@@ -8,7 +8,13 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.agents.base import mask_pii, policy_evidence_note, run_agent_with_retry
+from app.agents.base import (
+    check_figures,
+    evidence_texts,
+    mask_pii,
+    policy_evidence_note,
+    run_agent_with_retry,
+)
 from app.agents.department.prompt import PROMPT_VERSION, SYSTEM_PROMPT, build_user_prompt
 from app.agents.department.schema import DepartmentAgentOutput
 from app.agents.department.tools import (
@@ -72,6 +78,9 @@ def _make_output_validator(
     candidate_ids: set[int],
     retrieved_chunk_ids: set[int],
     forced_department_id: int | None,
+    inputs: Any,
+    passages: list[dict[str, Any]],
+    address: str,
 ) -> Callable[[DepartmentAgentOutput], DepartmentAgentOutput]:
     def _validate(output: DepartmentAgentOutput) -> DepartmentAgentOutput:
         unretrieved = [
@@ -82,6 +91,8 @@ def _make_output_validator(
                 f"cited_chunk_ids contains unretrieved chunk IDs: {sorted(set(unretrieved))}"
             )
         deduped_citations = list(dict.fromkeys(output.cited_chunk_ids))
+        cited = [p.get("text") for p in passages if p.get("chunk_id") in deduped_citations]
+        check_figures([output.reason], evidence_texts(inputs, address, *cited))
 
         if forced_department_id is not None:
             return output.model_copy(
@@ -235,6 +246,9 @@ def run_department_agent(
         candidate_ids=set(candidate_names),
         retrieved_chunk_ids=retrieved_chunk_ids,
         forced_department_id=forced_department_id,
+        inputs=state.get("inputs"),
+        passages=passages,
+        address=str(address_text or ""),
     )
 
     validated, error_message = run_agent_with_retry(

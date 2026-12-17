@@ -11,6 +11,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
+from app.processing import schemas as processing
 from app.schemas.configuration import ReviewConfig
 from app.workflow.state import WorkflowState, effective_department_id
 
@@ -49,6 +50,22 @@ _NEXT_STEP_MAP: dict[str, str] = {
     "resolution": "create_work_order",
     "create_work_order": "create_work_order",
 }
+
+# Flags meaning the evidence may have been misread, so the AI's reading needs a person.
+_POOR_EVIDENCE_FLAGS = frozenset(
+    {
+        processing.FLAG_BLURRED,
+        processing.FLAG_DARK,
+        processing.FLAG_UNRELATED,
+        processing.FLAG_EMPTY_TRANSCRIPT,
+        processing.FLAG_SHORT_TRANSCRIPT,
+        processing.FLAG_UNSUPPORTED_LANGUAGE,
+        processing.FLAG_LOW_LANGUAGE_CONFIDENCE,
+        processing.FLAG_NO_TEXT,
+        processing.FLAG_PARTIAL,
+        processing.FLAG_FAILED,
+    }
+)
 
 _LOCATION_EDIT_KEYS = frozenset(
     {
@@ -212,6 +229,18 @@ def route_after_complaint(
     if low_conf is not None:
         reasons.append("low_confidence")
         details.append(low_conf)
+
+    flags = sorted(
+        {
+            flag
+            for part in (state.get("inputs") or {}).get("parts") or []
+            for flag in part.get("quality_flags") or []
+            if flag in _POOR_EVIDENCE_FLAGS
+        }
+    )
+    if flags:
+        reasons.append("poor_evidence")
+        details.append(f"evidence quality: {', '.join(flags)}")
 
     if reasons:
         return RouteDecision(action="review", reasons=reasons, detail="; ".join(details) or None)
