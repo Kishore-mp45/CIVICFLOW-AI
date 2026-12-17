@@ -77,6 +77,13 @@ def submit(api: TestClient, key: str = "key-12345678", files=None, **overrides):
 
 
 class TestSubmission:
+    def test_one_citizen_cannot_flood_the_ai_pipeline(self, api, db, citizen, settings) -> None:
+        settings.complaint_rate_limit_per_user = 2
+        codes = [submit(api, key=f"key-flood-{n}").status_code for n in range(3)]
+        assert codes == [201, 201, 429]
+        assert submit(api, key="key-flood-0").status_code == 200  # a retry still works
+        assert len(db.scalars(select(Complaint)).all()) == 2
+
     def test_a_complaint_with_a_photo_is_saved_and_queued(self, api, db, citizen, storage) -> None:
         response = submit(api, files=[("files", ("hole.jpg", jpeg(), "image/jpeg"))])
         body = response.json()

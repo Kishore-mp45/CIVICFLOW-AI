@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.support.gis.jurisdiction import JurisdictionStatus
 
@@ -12,10 +12,12 @@ from app.support.gis.jurisdiction import JurisdictionStatus
 class VerificationAgentOutput(BaseModel):
     """Structured output produced by the Verification Agent LLM call."""
 
+    model_config = ConfigDict(extra="forbid", str_max_length=4000)
+
     is_complete: bool
-    missing_details: list[str] = Field(default_factory=list)
-    contradictions: list[str] = Field(default_factory=list)
-    possible_duplicate_ids: list[int] = Field(default_factory=list)
+    missing_details: list[str] = Field(default_factory=list, max_length=25)
+    contradictions: list[str] = Field(default_factory=list, max_length=25)
+    possible_duplicate_ids: list[int] = Field(default_factory=list, max_length=25)
     citizen_question: str | None = None
     confidence: float = Field(ge=0.0, le=1.0)
 

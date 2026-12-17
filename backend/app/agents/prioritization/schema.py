@@ -5,13 +5,15 @@ from __future__ import annotations
 import math
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 FactorRatingLiteral = Literal["none", "low", "medium", "high"]
 
 
 class FactorRatingOutput(BaseModel):
     """Qualitative factor rating and justification returned by the LLM."""
+
+    model_config = ConfigDict(extra="forbid", str_max_length=4000)
 
     rating: FactorRatingLiteral | None
     reason: str
@@ -25,6 +27,8 @@ class FactorRatingOutput(BaseModel):
 
 class PrioritizationLLMOutput(BaseModel):
     """Structured output returned by the Prioritization Agent LLM call."""
+
+    model_config = ConfigDict(extra="forbid", str_max_length=4000)
 
     factor_ratings: dict[str, FactorRatingOutput]
     confidence: float = Field(ge=0.0, le=1.0)

@@ -114,6 +114,8 @@ class Settings(BaseSettings):
     rate_limit_window_minutes: int = Field(default=15, ge=1, le=1440)
     rate_limit_attempts_per_account: int = Field(default=10, ge=1)
     rate_limit_attempts_per_ip: int = Field(default=30, ge=1)
+    # Each complaint spends paid and daily-limited AI calls.
+    complaint_rate_limit_per_user: int = Field(default=10, ge=1)
 
     @field_validator(
         "test_database_url",

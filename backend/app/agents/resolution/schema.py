@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class RecommendedAction(BaseModel):
     """Single AI-suggested action item for a draft municipal work order (BR-07)."""
+
+    model_config = ConfigDict(extra="forbid", str_max_length=4000)
 
     action: str = Field(..., min_length=1, max_length=500)
     is_ai_suggested: bool = Field(
@@ -26,10 +28,12 @@ class RecommendedAction(BaseModel):
 class ResolutionAgentOutput(BaseModel):
     """Structured work-order draft produced by the Resolution Agent LLM call."""
 
+    model_config = ConfigDict(extra="forbid", str_max_length=4000)
+
     title: str = Field(..., min_length=1, max_length=200)
     summary: str = Field(..., min_length=1, max_length=4000)
-    recommended_actions: list[RecommendedAction] = Field(default_factory=list)
-    cited_chunk_ids: list[int] = Field(default_factory=list)
+    recommended_actions: list[RecommendedAction] = Field(default_factory=list, max_length=25)
+    cited_chunk_ids: list[int] = Field(default_factory=list, max_length=25)
     confidence: float = Field(..., ge=0.0, le=1.0)
 
     @field_validator("title", "summary")

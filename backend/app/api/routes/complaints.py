@@ -243,7 +243,7 @@ def get_timeline(complaint_id: int, db: DbSession, access: View) -> list[EventOu
     out: list[EventOut] = []
     for event in events:
         item = EventOut.model_validate(event)
-        role, department = actors.get(event.actor_id, (None, None))
+        role, department = actors.get(event.actor_id or 0, (None, None))
         item.actor_role = role
         item.actor_department = department
         out.append(item)

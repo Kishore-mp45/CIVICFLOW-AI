@@ -19,7 +19,7 @@ from app.core.logging import request_id_var
 from app.db.models import Category, Complaint, ComplaintFile, User
 from app.jobs import queue
 from app.processing.text import normalize_text
-from app.services import lifecycle
+from app.services import lifecycle, rate_limit
 from app.support.files.storage import FileStorage, new_storage_key, sha256_hex
 from app.support.files.validation import CheckedFile
 
@@ -77,6 +77,10 @@ def submit_complaint(
     if existing is not None:
         return existing, False
     description = validate_new_complaint(session, settings, data, len(files))
+    # Counted after the repeat check above, so retrying one request costs nothing.
+    rate_limit.enforce(
+        session, settings, f"complaint:user:{citizen.id}", settings.complaint_rate_limit_per_user
+    )
 
     stored: list[str] = []
     try:

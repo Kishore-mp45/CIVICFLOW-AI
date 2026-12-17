@@ -6,7 +6,7 @@ import math
 from collections.abc import Mapping
 from typing import Any
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 _FORBIDDEN_COORDINATE_KEYS = frozenset(
     {"latitude", "longitude", "lat", "lon", "lng", "coordinates", "coords"}
@@ -16,13 +16,15 @@ _FORBIDDEN_COORDINATE_KEYS = frozenset(
 class ComplaintAgentOutput(BaseModel):
     """Structured classification and extraction produced by the Complaint Agent."""
 
+    model_config = ConfigDict(extra="forbid", str_max_length=4000)
+
     category_id: int | None = None
     category_name: str
     summary: str
-    details: list[str] = Field(default_factory=list)
-    hazard_indicators: list[str] = Field(default_factory=list)
+    details: list[str] = Field(default_factory=list, max_length=25)
+    hazard_indicators: list[str] = Field(default_factory=list, max_length=25)
     possible_multiple_issues: bool = False
-    location_clues: list[str] = Field(default_factory=list)
+    location_clues: list[str] = Field(default_factory=list, max_length=25)
     confidence: float = Field(ge=0.0, le=1.0)
 
     @model_validator(mode="before")

@@ -107,3 +107,19 @@ Login, registration and reset are rate limited per address and, for login, per a
 - **Tests use a throwaway database; nothing here was tested over HTTPS.** `Secure` cookie
   behaviour is covered by a unit-level test only.
 - **Not yet reviewed:** file upload safety (Phase 5), prompt injection (Phase 8).
+
+## Agent guardrails
+
+| Guardrail | What it does |
+|---|---|
+| Output schemas | All five agents answer in a Pydantic schema: unexpected fields are rejected, text is at most 4,000 characters and lists at most 25 items |
+| Domain checks | Category, department, duplicate and citation IDs must be ones the system supplied; coordinates in output are rejected |
+| Retries and fallback | At most 2 retries, then human review |
+| Prompt injection | Complaint text, files and policy passages are fenced as untrusted data; the model cannot call tools |
+| Privacy | Email addresses and phone numbers are masked. Vehicle number plates are **not** masked |
+| Deterministic decisions | Python computes the priority score and level; departments come from the database and must be active |
+| Uploads | Type judged by content, with size, count, duration and page limits; active content and macros refused |
+| Abuse limits | 10 complaints per citizen per 15 minutes (`COMPLAINT_RATE_LIMIT_PER_USER`); sign-in and registration are also limited |
+| Human control | Low confidence, hazards, gaps and every work order (pilot) go to a person |
+
+Not in place: malware scanning of uploads, and any check that the wording of a generated work order is factually supported.

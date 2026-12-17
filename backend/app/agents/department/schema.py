@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 class DepartmentAgentOutput(BaseModel):
     """Validated structured response produced by the Department Agent LLM call."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", str_max_length=4000)
 
     department_id: int | None = Field(
         default=None,
@@ -26,6 +26,7 @@ class DepartmentAgentOutput(BaseModel):
     )
     cited_chunk_ids: list[int] = Field(
         default_factory=list,
+        max_length=25,
         description="IDs of retrieved policy chunks cited to support the routing decision.",
     )
     confidence: float = Field(
