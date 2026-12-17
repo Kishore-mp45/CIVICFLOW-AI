@@ -8,7 +8,12 @@ from fastapi import APIRouter, Query
 
 from app.api.deps import CurrentUser, DbSession
 from app.core.errors import NotFoundError
-from app.schemas.analytics import NotificationOut, NotificationPageOut, UnreadCountOut
+from app.schemas.analytics import (
+    MarkAllReadOut,
+    NotificationOut,
+    NotificationPageOut,
+    UnreadCountOut,
+)
 from app.services import notification as service
 
 router = APIRouter(prefix="/notifications", tags=["notifications"])
@@ -42,6 +47,12 @@ def list_notifications(
 def get_unread_count(user: CurrentUser, db: DbSession) -> UnreadCountOut:
     """Return the signed-in user's unread notification count."""
     return UnreadCountOut(unread_count=service.unread_count(db, user.id))
+
+
+@router.post("/read-all", response_model=MarkAllReadOut)
+def mark_all_notifications_read(user: CurrentUser, db: DbSession) -> MarkAllReadOut:
+    """Mark every unread notification of the signed-in user as read."""
+    return MarkAllReadOut(updated=service.mark_all_read(db, user.id))
 
 
 @router.post("/{notification_id}/read", response_model=NotificationOut)

@@ -7,6 +7,7 @@ import { ROLE_LABELS, homePathFor, portalsFor } from '@/auth/roles'
 import { useAuth } from '@/auth/useAuth'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { NotificationBell } from '@/components/notifications/NotificationBell'
 import { cn } from '@/lib/utils'
 
 import { Brand } from './Brand'
@@ -54,6 +55,8 @@ export function PortalLayout() {
     }
   }, [user.id])
 
+  const announceChange = () => window.dispatchEvent(new Event('notifications-changed'))
+
   const closeMenu = () => setMenuOpen(false)
 
   return (
@@ -62,16 +65,19 @@ export function PortalLayout() {
       <header className="bg-ink text-ink-foreground lg:sticky lg:top-0 lg:flex lg:h-svh lg:w-64 lg:shrink-0 lg:flex-col lg:overflow-y-auto">
         <div className="flex items-center justify-between gap-3 px-4 py-3 lg:px-5 lg:py-5">
           <Brand to={homePathFor(user.role)} />
-          <button
-            type="button"
-            className="flex size-11 items-center justify-center rounded-lg hover:bg-white/10 lg:hidden"
-            aria-expanded={menuOpen}
-            aria-controls="app-menu"
-            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
-            onClick={() => setMenuOpen((open) => !open)}
-          >
-            {menuOpen ? <XIcon aria-hidden="true" /> : <MenuIcon aria-hidden="true" />}
-          </button>
+          <div className="flex items-center gap-1">
+            <NotificationBell unreadCount={unreadCount} onChanged={announceChange} />
+            <button
+              type="button"
+              className="flex size-11 items-center justify-center rounded-lg hover:bg-white/10 lg:hidden"
+              aria-expanded={menuOpen}
+              aria-controls="app-menu"
+              aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+              onClick={() => setMenuOpen((open) => !open)}
+            >
+              {menuOpen ? <XIcon aria-hidden="true" /> : <MenuIcon aria-hidden="true" />}
+            </button>
+          </div>
         </div>
 
         <div

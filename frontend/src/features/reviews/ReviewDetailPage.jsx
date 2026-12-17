@@ -28,6 +28,7 @@ import { Separator } from '@/components/ui/separator'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
 import { CitationSourceDialog } from '@/features/policies/CitationSourceDialog'
+import { ComplaintTimelineCard } from '@/features/timeline/ComplaintTimelineCard'
 import { AgentPipelineStepper } from '@/features/workflow/AgentPipelineStepper'
 import { useFocusFirstError } from '@/hooks/useFocusFirstError'
 import { usePageTitle } from '@/hooks/usePageTitle'
@@ -1509,6 +1510,8 @@ export default function ReviewDetailPage() {
           </Card>
         ) : null}
       </section>
+
+      <ComplaintTimelineCard complaintId={complaint.id} includeAgentSteps />
 
       <CitationSourceDialog
         open={selectedChunkId !== null}

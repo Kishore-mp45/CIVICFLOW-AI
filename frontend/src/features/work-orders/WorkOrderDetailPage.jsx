@@ -39,6 +39,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { CitationSourceDialog } from '@/features/policies/CitationSourceDialog'
 import { SiteInspectionCard } from '@/features/work-orders/SiteInspectionCard'
 import { StaffActionsCard } from '@/features/work-orders/StaffActionsCard'
+import { ComplaintTimelineCard } from '@/features/timeline/ComplaintTimelineCard'
 import { useFocusFirstError } from '@/hooks/useFocusFirstError'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { formatDateTime } from '@/utils/format'
@@ -965,6 +966,8 @@ export default function WorkOrderDetailPage() {
           {returnError ? <FieldError>{returnError}</FieldError> : null}
         </Field>
       </ConfirmDialog>
+
+      <ComplaintTimelineCard complaintId={complaint?.id} includeAgentSteps />
 
       <CitationSourceDialog
         open={selectedChunkId !== null}

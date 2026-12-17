@@ -67,6 +67,9 @@ class EventOut(BaseModel):
     message: str | None
     visibility: str
     created_at: datetime
+    # Who acted: only the role and department, never a name or an email address.
+    actor_role: str | None = None
+    actor_department: str | None = None
 
 
 class ComplaintPage(BaseModel):

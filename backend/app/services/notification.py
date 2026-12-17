@@ -75,6 +75,16 @@ def unread_count(session: Session, user_id: int) -> int:
     return repo.unread_count(session, user_id)
 
 
+def mark_all_read(session: Session, user_id: int, *, commit: bool = True) -> int:
+    """Mark all of ``user_id``'s unread notifications as read. Returns how many changed."""
+    changed = repo.mark_all_read(session, user_id)
+    if commit:
+        session.commit()
+    else:
+        session.flush()
+    return changed
+
+
 def mark_read(
     session: Session,
     user_id: int,

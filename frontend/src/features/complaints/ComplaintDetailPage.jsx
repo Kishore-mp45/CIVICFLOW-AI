@@ -26,8 +26,10 @@ import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
 import { StatusRoute } from '@/features/complaints/StatusRoute'
+import { ComplaintTimeline } from '@/features/timeline/ComplaintTimeline'
 import { ResolutionActionsCard } from '@/features/feedback/ResolutionActionsCard'
 import { usePageTitle } from '@/hooks/usePageTitle'
+import { usePolling } from '@/hooks/usePolling'
 import { formatDateTime } from '@/utils/format'
 import {
   ACCEPT,
@@ -38,6 +40,8 @@ import {
 } from '@/utils/uploadLimits'
 
 const POLL_MS = 5000
+const OPEN_POLL_MS = 15000
+const FINISHED = ['CLOSED', 'REJECTED', 'DUPLICATE', 'WITHDRAWN']
 const WITHDRAWABLE = ['SUBMITTED', 'PROCESSING', 'NEEDS_INFO', 'UNDER_REVIEW']
 const BUSY = ['SUBMITTED', 'PROCESSING']
 
@@ -299,12 +303,10 @@ export default function ComplaintDetailPage() {
     load()
   }, [load])
 
-  // While the complaint is still being processed, keep checking so the citizen sees progress.
-  useEffect(() => {
-    if (!complaint || !BUSY.includes(complaint.status)) return undefined
-    const timer = setInterval(load, POLL_MS)
-    return () => clearInterval(timer)
-  }, [complaint, load])
+  // Keep checking while the complaint is open, so the citizen sees progress without reloading.
+  // It is quick while the system is working on it, and slower once it waits for people.
+  const open = Boolean(complaint) && !FINISHED.includes(complaint.status)
+  usePolling(load, BUSY.includes(complaint?.status) ? POLL_MS : OPEN_POLL_MS, open)
 
   async function withdraw() {
     setWithdrawing(true)
@@ -433,22 +435,7 @@ export default function ComplaintDetailPage() {
           <h2 id="progress" className="text-lg">
             Progress
           </h2>
-          <ol className="flex flex-col">
-            {timeline.map((event) => (
-              <li key={event.id} className="group relative pb-5 pl-6 last:pb-0">
-                <span
-                  aria-hidden="true"
-                  className="absolute top-4 bottom-0 left-[5px] w-0.5 bg-border group-last:hidden"
-                />
-                <span
-                  aria-hidden="true"
-                  className="absolute top-1.5 left-0 size-3 rounded-full border-2 border-primary bg-card group-last:bg-primary"
-                />
-                <p>{event.message}</p>
-                <p className="text-sm text-muted-foreground">{formatDateTime(event.created_at)}</p>
-              </li>
-            ))}
-          </ol>
+          <ComplaintTimeline events={timeline} files={complaint.files} />
         </section>
       </div>
 

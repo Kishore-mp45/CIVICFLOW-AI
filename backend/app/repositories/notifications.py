@@ -32,6 +32,16 @@ def unread_count(session: Session, user_id: int) -> int:
     )
 
 
+def mark_all_read(session: Session, user_id: int) -> int:
+    """Mark every unread notification of the user as read. Returns how many changed."""
+    result = session.execute(
+        update(Notification)
+        .where(Notification.user_id == user_id, Notification.read_at.is_(None))
+        .values(read_at=func.now())
+    )
+    return result.rowcount or 0  # type: ignore[attr-defined]
+
+
 def mark_read(session: Session, user_id: int, notification_id: int) -> bool:
     """Mark one of the user's notifications as read. False if it is not theirs or is missing."""
     result = session.execute(

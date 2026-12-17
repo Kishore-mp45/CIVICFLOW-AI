@@ -98,7 +98,7 @@ admins: all; officers: their department's). A complaint outside your scope is si
 | `POST /complaints` | **Citizens only.** `multipart/form-data`. Header `Idempotency-Key` (8 to 64 letters, digits, `-`, `_`) is required; use one per form attempt and reuse it when retrying. Fields: `description`, `latitude`, `longitude`, `location_source` (`map_pin`, `device`, `geocoded`), `location_accuracy_m`, `address_text`, `suggested_category_id`, and any number of `files`. A description or at least one file is needed. `201` with the complaint; `200` with the same complaint if the key was already used |
 | `GET /complaints` | Query: `status` (repeatable), `category_id`, `q`, `page`, `page_size`. Returns `{ items, total, page, page_size }`, newest first |
 | `GET /complaints/{id}` | The complaint with its location, files, `(for staff roles only)` priority, `open_information_request` (`{ id, question, created_at }` when an info request is open), and `primary_complaint` (`{ id, reference, status, updated_at }` — no PII — when linked as a duplicate) |
-| `GET /complaints/{id}/timeline` | Events, oldest first. Citizens see only public ones |
+| `GET /complaints/{id}/timeline` | Events, oldest first. Citizens see only public ones. Each event also carries `actor_role` and `actor_department` (never a name or email) |
 | `POST /complaints/{id}/information-reply` | **Citizens only** (own complaint in `NEEDS_INFO`). `multipart/form-data` with `reply` and optional `files` (at least one required). Closes the open `InformationRequest`, moves the complaint to `PROCESSING`, and queues workflow resumption |
 | `POST /complaints/{id}/withdraw` | Citizen, own complaint. Cancels active workflow runs, open review tasks, and open information requests in the same transaction. `409 work_assigned` once work has been assigned |
 | `GET /files/{id}` | Downloads a file of a visible complaint. The content type comes from our record, never from the upload |
@@ -230,6 +230,7 @@ All `/geo/*` endpoints require an authenticated session.
 | `GET /geo/complaints` | Scoped GeoJSON `FeatureCollection` filtered by bbox, `status`, `category_id`, `priority_level`, `limit` (max 500). No citizen PII. |
 | `GET /notifications` | Signed-in user's notifications (`unread_only`, `page`, `page_size`). |
 | `GET /notifications/unread-count` | `{ unread_count }` for the signed-in user. |
+| `POST /notifications/read-all` | Marks all of the signed-in user's unread notifications read. Returns `{ updated }`. |
 | `POST /notifications/{notification_id}/read` | Marks one notification read. |
 | `GET /admin/audit` | Admin only. Search `audit_logs` by `complaint_id`, `actor_id`, `action`, `date_from`, `date_to`. |
 

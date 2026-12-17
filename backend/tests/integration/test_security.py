@@ -42,6 +42,7 @@ RULES: dict[str, str] = {
     "GET /geo/complaints": EVERYONE,
     "GET /notifications": EVERYONE,
     "GET /notifications/unread-count": EVERYONE,
+    "POST /notifications/read-all": EVERYONE,
     "POST /notifications/{}/read": EVERYONE,
     "GET /complaints": EVERYONE,
     "GET /complaints/{}": EVERYONE,

@@ -11,11 +11,13 @@ import { Link, useSearchParams } from 'react-router-dom'
 import {
   getUnreadNotificationCount,
   listNotifications,
+  markAllNotificationsRead,
   markNotificationRead,
 } from '@/api/analytics'
 import { AuthContext } from '@/auth/auth-context'
-import { ROLES, homePathFor } from '@/auth/roles'
+import { homePathFor } from '@/auth/roles'
 import { PaginationBar } from '@/components/common/PaginationBar'
+import { NotificationIcon } from '@/components/notifications/NotificationIcon'
 import { EmptyState, ErrorState, LoadingState } from '@/components/common/states'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -25,31 +27,9 @@ import { Spinner } from '@/components/ui/spinner'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { cn } from '@/lib/utils'
 import { formatDateTime } from '@/utils/format'
-import { describeStatus } from '@/utils/status'
+import { describeNotification, notificationTarget, timeAgo } from '@/utils/notifications'
 
 const PAGE_SIZE = 20
-
-function formatEventType(eventType) {
-  if (!eventType) return 'Notification'
-  // Status changes arrive as "complaint.<status>".
-  if (eventType.startsWith('complaint.')) {
-    return describeStatus(eventType.slice('complaint.'.length).toUpperCase()).label
-  }
-  if (eventType === 'duplicate_primary_closed') return 'Linked complaint needs review'
-  return String(eventType)
-    .replaceAll('_', ' ')
-    .replace(/^\w/, (c) => c.toUpperCase())
-}
-
-function complaintLinkForRole(role, complaintId) {
-  if (role === ROLES.OFFICER) {
-    return { to: '/officer/work-orders', label: `Work orders (Complaint #${complaintId})` }
-  }
-  if (role === ROLES.STAFF || role === ROLES.ADMIN) {
-    return { to: '/staff/reviews', label: `Review queue (Complaint #${complaintId})` }
-  }
-  return { to: `/citizen/complaints/${complaintId}`, label: 'View complaint' }
-}
 
 export default function NotificationsPage() {
   usePageTitle('Notifications')
@@ -104,6 +84,20 @@ export default function NotificationsPage() {
     setParams(next)
   }
 
+  async function handleMarkAll() {
+    setMarkingId('all')
+    setActionError(null)
+    try {
+      await markAllNotificationsRead()
+      window.dispatchEvent(new Event('notifications-changed'))
+      setRefreshTick((tick) => tick + 1)
+    } catch (err) {
+      setActionError(err.message || 'Could not mark notifications as read.')
+    } finally {
+      setMarkingId(null)
+    }
+  }
+
   async function handleMarkRead(notificationId) {
     setMarkingId(notificationId)
     setActionError(null)
@@ -140,15 +134,31 @@ export default function NotificationsPage() {
             Updates on complaint status changes, information requests, reviews, and work orders.
           </p>
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => setRefreshTick((tick) => tick + 1)}
-        >
-          <RefreshCwIcon aria-hidden="true" data-icon="inline-start" />
-          Refresh
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={markingId !== null || !unreadCount}
+            onClick={handleMarkAll}
+          >
+            {markingId === 'all' ? (
+              <Spinner aria-hidden="true" role="presentation" />
+            ) : (
+              <CheckCheckIcon aria-hidden="true" data-icon="inline-start" />
+            )}
+            Mark all as read
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setRefreshTick((tick) => tick + 1)}
+          >
+            <RefreshCwIcon aria-hidden="true" data-icon="inline-start" />
+            Refresh
+          </Button>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -216,19 +226,18 @@ export default function NotificationsPage() {
             {items.map((item) => {
               const isUnread = !item.read_at
               const isBusy = markingId === item.id
-              const linkTarget = item.complaint_id
-                ? complaintLinkForRole(role, item.complaint_id)
-                : null
+              const linkTarget = notificationTarget(role, item.complaint_id)
+              const category = describeNotification(item)
 
               return (
                 <li key={item.id}>
                   <Card className={cn(isUnread && 'border-primary/40 bg-secondary/20')}>
                     <CardContent className="flex flex-col gap-3 pt-5 sm:flex-row sm:items-start sm:justify-between">
-                      <div className="flex min-w-0 flex-col gap-1.5">
+                      <NotificationIcon eventType={item.event_type} />
+                      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                         <div className="flex flex-wrap items-center gap-2">
-                          <Badge variant={isUnread ? 'default' : 'outline'}>
-                            {formatEventType(item.event_type)}
-                          </Badge>
+                          <Badge variant={isUnread ? 'default' : 'outline'}>{category.title}</Badge>
+                          <Badge variant="secondary">{category.label}</Badge>
                           {isUnread ? (
                             <Badge className="bg-tone-info text-tone-info-foreground">Unread</Badge>
                           ) : (
@@ -236,9 +245,15 @@ export default function NotificationsPage() {
                               Read {formatDateTime(item.read_at)}
                             </span>
                           )}
-                          <span className="text-xs text-muted-foreground">
-                            {formatDateTime(item.created_at)}
-                          </span>
+                          <time
+                            dateTime={item.created_at}
+                            title={formatDateTime(item.created_at)}
+                            className="text-xs text-muted-foreground"
+                          >
+                            {timeAgo(item.created_at)
+                              ? `${timeAgo(item.created_at)} · ${formatDateTime(item.created_at)}`
+                              : formatDateTime(item.created_at)}
+                          </time>
                         </div>
                         <p className="text-sm">{item.message}</p>
                         {linkTarget ? (

@@ -22,7 +22,7 @@ from app.api.deps import Access, AppSettings, DbSession, require_permission
 from app.core.config import Settings
 from app.core.errors import NotFoundError, ValidationFailedError
 from app.core.permissions import Permission, Scope, scope_for
-from app.db.models import Category, Complaint, InformationRequest
+from app.db.models import Category, Complaint, Department, InformationRequest, User
 from app.repositories import complaints as repo
 from app.schemas.complaints import (
     CategoryRef,
@@ -231,7 +231,23 @@ def get_timeline(complaint_id: int, db: DbSession, access: View) -> list[EventOu
     events = repo.timeline(db, access.context, complaint_id)
     if events is None:
         raise NotFoundError("That complaint does not exist.")
-    return [EventOut.model_validate(e) for e in events]
+    actor_ids = {e.actor_id for e in events if e.actor_id is not None}
+    actors: dict[int, tuple[str, str | None]] = {}
+    if actor_ids:
+        rows = db.execute(
+            select(User.id, User.role, Department.name)
+            .outerjoin(Department, Department.id == User.department_id)
+            .where(User.id.in_(actor_ids))
+        )
+        actors = {user_id: (role, department) for user_id, role, department in rows}
+    out: list[EventOut] = []
+    for event in events:
+        item = EventOut.model_validate(event)
+        role, department = actors.get(event.actor_id, (None, None))
+        item.actor_role = role
+        item.actor_department = department
+        out.append(item)
+    return out
 
 
 @router.post("/complaints/{complaint_id}/information-reply")

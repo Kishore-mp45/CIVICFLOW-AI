@@ -69,6 +69,12 @@ export async function markNotificationRead(id) {
   return data
 }
 
+/** Marks every unread notification of the signed-in user as read. Returns { updated }. */
+export async function markAllNotificationsRead() {
+  const { data } = await apiClient.post('/notifications/read-all')
+  return data
+}
+
 /** Searches append-only administrative and workflow audit log entries. */
 export async function listAuditLogs({
   complaintId,

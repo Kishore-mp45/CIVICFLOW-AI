@@ -398,3 +398,15 @@ class TestNotifications:
 
     def test_marking_a_missing_one_is_false(self, db: Session, world: World) -> None:
         assert notifications.mark_read(db, world.citizen_a.id, 987654) is False
+
+    def test_mark_all_read_touches_only_the_owners_unread_ones(
+        self, db: Session, world: World
+    ) -> None:
+        self.note(db, world.citizen_a, "a1")
+        self.note(db, world.citizen_a, "a2")
+        self.note(db, world.citizen_a, "a3", read_at=datetime.now(UTC))
+        self.note(db, world.citizen_b, "b1")
+        assert notifications.mark_all_read(db, world.citizen_a.id) == 2
+        assert notifications.unread_count(db, world.citizen_a.id) == 0
+        assert notifications.unread_count(db, world.citizen_b.id) == 1
+        assert notifications.mark_all_read(db, world.citizen_a.id) == 0

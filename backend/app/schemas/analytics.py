@@ -86,6 +86,10 @@ class UnreadCountOut(BaseModel):
     unread_count: int
 
 
+class MarkAllReadOut(BaseModel):
+    updated: int
+
+
 class AuditLogOut(BaseModel):
     id: int
     created_at: datetime
