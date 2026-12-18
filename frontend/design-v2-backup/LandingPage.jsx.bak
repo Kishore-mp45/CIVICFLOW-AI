@@ -1,0 +1,477 @@
+import {
+  ArrowRightIcon,
+  AudioLinesIcon,
+  BellRingIcon,
+  CameraIcon,
+  FileTextIcon,
+  GaugeIcon,
+  MapPinIcon,
+  MessageSquareTextIcon,
+  ShieldCheckIcon,
+  SignpostIcon,
+  UserCheckIcon,
+} from 'lucide-react'
+import { Link } from 'react-router-dom'
+
+import { Brand } from '@/components/layout/Brand'
+import { SkipLink } from '@/components/layout/SkipLink'
+import { Button } from '@/components/ui/button'
+import { usePageTitle } from '@/hooks/usePageTitle'
+
+const INPUTS = [
+  { icon: MessageSquareTextIcon, title: 'Write it', text: 'A few lines are enough.' },
+  { icon: CameraIcon, title: 'Photograph it', text: 'Show the pothole, the bin, the leak.' },
+  { icon: AudioLinesIcon, title: 'Say it', text: 'Tamil, English, Hindi, Malayalam or Telugu.' },
+  { icon: FileTextIcon, title: 'Attach it', text: 'PDF and Word letters are read too.' },
+]
+
+const STEPS = [
+  { title: 'Report', text: 'Describe the problem and drop a pin on the map.' },
+  { title: 'Check', text: 'The details, location and possible duplicates are verified.' },
+  { title: 'Decide', text: 'Staff review the suggested priority and department.' },
+  { title: 'Fix', text: 'A department officer carries out the work order.' },
+  { title: 'Confirm', text: 'You see the result, rate it, or ask for it to be reopened.' },
+]
+
+const CAPABILITIES = [
+  {
+    icon: ShieldCheckIcon,
+    title: 'Verification',
+    text: 'Missing details are asked for, and reports of the same problem are linked.',
+  },
+  {
+    icon: GaugeIcon,
+    title: 'Fair prioritisation',
+    text: 'AI rates the impact factors. A fixed, published calculation gives the score.',
+  },
+  {
+    icon: SignpostIcon,
+    title: 'Department routing',
+    text: 'Only departments that exist can be chosen, with the policy passage cited.',
+  },
+  {
+    icon: UserCheckIcon,
+    title: 'People decide',
+    text: 'Hazards, doubts and low confidence always go to a member of staff.',
+  },
+  {
+    icon: MapPinIcon,
+    title: 'Mapped to your ward',
+    text: 'Each report is placed in its area and shown on the municipal map.',
+  },
+  {
+    icon: BellRingIcon,
+    title: 'Followed to the end',
+    text: 'A timeline and notifications show every change of status.',
+  },
+]
+
+// Facts about how the product is built, not claims about its results.
+const FACTS = [
+  { value: '5', label: 'specialist AI agents' },
+  { value: '5', label: 'spoken languages' },
+  { value: '4', label: 'roles with separate access' },
+  { value: '100%', label: 'of status changes recorded' },
+]
+
+// The kinds of problem the platform is built for (CLAUDE.md, "Project").
+const PROBLEMS = ['Potholes', 'Garbage', 'Drainage', 'Streetlights', 'Water leakage']
+
+const SECTION = 'mx-auto w-full max-w-7xl px-5 sm:px-8'
+
+const NAV_LINK =
+  'link-draw hidden min-h-11 items-center px-2 font-medium text-foreground/80 hover:text-foreground md:flex'
+
+/** The two stations and the route between them, as in the logo. Decorative. */
+function RouteLine() {
+  return (
+    <svg
+      viewBox="0 0 1200 640"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 -z-10 hidden size-full sm:block"
+    >
+      <path
+        d="M 30 610 C 420 625, 760 630, 920 470 S 1120 190, 1170 40"
+        fill="none"
+        strokeWidth="3"
+        strokeLinecap="round"
+        className="draw-route stroke-primary/45"
+        vectorEffect="non-scaling-stroke"
+      />
+      <circle cx="30" cy="610" r="9" className="fill-primary" />
+      <circle cx="1170" cy="40" r="9" className="fill-primary" />
+    </svg>
+  )
+}
+
+/** A stylised town map with pins, drawn to show the idea. Decorative, so hidden from readers. */
+function CityMap() {
+  const pins = [
+    { x: 120, y: 100, color: 'fill-primary', delay: '0s' },
+    { x: 335, y: 75, color: 'fill-[#1d6b52]', delay: '0.8s' },
+    { x: 405, y: 190, color: 'fill-[#c98a0b]', delay: '1.6s' },
+    { x: 400, y: 305, color: 'fill-primary', delay: '2.4s' },
+  ]
+  return (
+    <div
+      aria-hidden="true"
+      className="relative overflow-hidden border-2 border-ink bg-[#ece4d0] shadow-stamp"
+    >
+      <svg viewBox="0 0 480 400" className="block w-full">
+        <path
+          d="M-10 250 C 90 210, 160 300, 260 255 S 420 200, 500 235 L 500 275 C 420 245, 330 300, 260 295 S 90 255, -10 295 Z"
+          fill="#cfe0e6"
+        />
+        <rect x="30" y="30" width="110" height="80" rx="10" fill="#cfe3c8" />
+        <rect x="330" y="170" width="120" height="60" rx="10" fill="#cfe3c8" />
+        <g stroke="#fffdf8" strokeLinecap="round" fill="none">
+          <path d="M0 150 H480" strokeWidth="14" />
+          <path d="M200 0 V340" strokeWidth="14" />
+          <path d="M0 60 L480 120" strokeWidth="8" />
+          <path d="M300 0 L420 340" strokeWidth="8" />
+          <path d="M60 340 L170 150" strokeWidth="8" />
+        </g>
+        <g stroke="#d6cdb4" strokeWidth="1.5" fill="none" strokeDasharray="6 8">
+          <path d="M0 150 H480" />
+          <path d="M200 0 V340" />
+        </g>
+        {pins.map((pin) => (
+          <g key={pin.x} transform={`translate(${pin.x} ${pin.y})`}>
+            <circle
+              r="16"
+              className={`${pin.color} pin-pulse opacity-30`}
+              style={{ animationDelay: pin.delay }}
+            />
+            <circle r="8" className={pin.color} stroke="#fffdf8" strokeWidth="3" />
+          </g>
+        ))}
+      </svg>
+      <span className="float absolute top-5 left-4 border-2 border-ink bg-card px-2.5 py-1 text-xs font-semibold shadow-[3px_3px_0_var(--ink)] [--d:0s]">
+        Pothole · Roads
+      </span>
+      <span className="float absolute top-10 right-4 border-2 border-ink bg-marigold px-2.5 py-1 text-xs font-semibold shadow-[3px_3px_0_var(--ink)] [--d:1.2s]">
+        Garbage · Sanitation
+      </span>
+      <span className="float absolute right-6 bottom-6 border-2 border-ink bg-card px-2.5 py-1 text-xs font-semibold shadow-[3px_3px_0_var(--ink)] [--d:2.4s]">
+        Streetlight · Electrical
+      </span>
+    </div>
+  )
+}
+
+/** A sample journey, drawn to explain the product. It is labelled as an example. */
+function JourneyPreview() {
+  const stops = [
+    ['Received', 'Photo and voice note', true],
+    ['Checked', 'No duplicate found', true],
+    ['With Roads department', 'High priority', true],
+    ['Being fixed', 'Crew on site', false],
+  ]
+  return (
+    <figure className="rise relative z-10 rotate-0 border-2 border-ink bg-card text-card-foreground shadow-stamp transition-[rotate,translate,box-shadow] duration-300 [--i:4] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:rotate-0 hover:shadow-[9px_9px_0_var(--ink)] lg:rotate-1">
+      <figcaption className="flex items-center justify-between gap-3 border-b-2 border-dashed border-ink/40 bg-sand px-6 py-3">
+        <span className="text-xs font-semibold tracking-[0.18em] uppercase">Complaint docket</span>
+        <span className="border border-ink px-2 py-0.5 text-xs font-semibold tracking-wide uppercase">
+          Example
+        </span>
+      </figcaption>
+      <div className="p-5 sm:p-6">
+        <p className="font-heading text-xl leading-tight font-semibold">Pothole near a bus stand</p>
+        <ol className="mt-5 flex flex-col">
+          {stops.map(([title, detail, done], index) => (
+            <li key={title} className="relative flex gap-4 pb-4 last:pb-0">
+              {index < stops.length - 1 ? (
+                <span
+                  aria-hidden="true"
+                  className={`absolute top-5 left-[9px] h-full w-0.5 ${done ? 'bg-primary' : 'bg-border'}`}
+                />
+              ) : null}
+              <span
+                aria-hidden="true"
+                className={`relative mt-0.5 size-5 shrink-0 rounded-full border-4 ${done ? 'border-primary bg-card' : 'animate-pulse border-marigold bg-marigold'}`}
+              />
+              <span>
+                <span className="block font-semibold">{title}</span>
+                <span className="text-sm text-muted-foreground">{detail}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </figure>
+  )
+}
+
+export default function LandingPage() {
+  usePageTitle('Report it. Track it. Get it fixed.')
+
+  return (
+    <div className="flex min-h-svh flex-col bg-background">
+      <SkipLink />
+      <header className="border-b border-foreground/15">
+        <div className={`${SECTION} flex flex-wrap items-center justify-between gap-2 py-3`}>
+          <Brand />
+          <nav aria-label="Main" className="flex items-center gap-1 sm:gap-3">
+            <a href="#how" className={NAV_LINK}>
+              How it works
+            </a>
+            <a href="#capabilities" className={NAV_LINK}>
+              Capabilities
+            </a>
+            <Button asChild variant="ghost">
+              <Link to="/login">Sign in</Link>
+            </Button>
+            <Button asChild>
+              <Link to="/register">Create account</Link>
+            </Button>
+          </nav>
+        </div>
+      </header>
+
+      <main id="main-content" tabIndex={-1} className="flex flex-col outline-none">
+        <section className="paper-dots relative isolate overflow-hidden">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 -z-20 overflow-hidden"
+          >
+            <div className="absolute -top-24 -right-24 size-[28rem] rounded-full bg-primary/25 blur-3xl" />
+            <div className="absolute top-1/2 -left-32 size-[24rem] rounded-full bg-marigold/40 blur-3xl" />
+            <div className="absolute -bottom-32 left-1/2 size-[26rem] rounded-full bg-[#1d6b52]/20 blur-3xl" />
+          </div>
+          <RouteLine />
+          <div
+            className={`${SECTION} grid items-center gap-14 py-16 lg:grid-cols-[7fr_5fr] lg:gap-10 lg:py-28`}
+          >
+            <div>
+              <p className="rise inline-flex items-center gap-2 border border-foreground/60 bg-card px-3 py-1 text-sm font-medium [--i:0]">
+                <span aria-hidden="true" className="size-2 rounded-full bg-primary" />
+                Municipal complaints, handled in the open
+              </p>
+              <h1
+                data-hero
+                className="mt-6 font-heading text-[clamp(3.5rem,9.5vw,8rem)] leading-[0.92] font-semibold tracking-[-0.015em] text-balance [word-spacing:0.06em]"
+              >
+                <span className="rise block [--i:1]">Report it.</span>
+                <span className="rise block [--i:2]">Track it.</span>
+                <span className="rise block [--i:3]">
+                  <span className="bg-[linear-gradient(transparent_62%,var(--marigold)_62%,var(--marigold)_92%,transparent_92%)] pr-2 italic">
+                    Get it fixed.
+                  </span>
+                </span>
+              </h1>
+              <p className="rise mt-8 max-w-xl text-xl leading-relaxed text-foreground/80 [--i:4]">
+                CivicFlow AI turns a photo, a voice note or a few words about your street into a
+                work order for the right department, and shows you every step until it is done.
+              </p>
+              <div className="rise mt-9 flex flex-wrap gap-3 [--i:5]">
+                <Button asChild size="lg" className="group h-14 px-6 text-lg">
+                  <Link to="/citizen/new">
+                    Report a problem
+                    <ArrowRightIcon
+                      aria-hidden="true"
+                      data-icon="inline-end"
+                      className="transition-transform group-hover/button:translate-x-1"
+                    />
+                  </Link>
+                </Button>
+                <Button
+                  asChild
+                  size="lg"
+                  variant="outline"
+                  className="h-14 border-2 border-foreground bg-transparent px-6 text-lg hover:bg-foreground hover:text-background"
+                >
+                  <Link to="/citizen">Track my complaint</Link>
+                </Button>
+              </div>
+            </div>
+            <div className="relative pb-4 lg:pb-10">
+              <CityMap />
+              <div className="mt-6 lg:absolute lg:-bottom-6 lg:-left-14 lg:mt-0 lg:w-[62%]">
+                <JourneyPreview />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section
+          aria-label="Problems it handles"
+          className="overflow-hidden border-y-2 border-ink bg-ink py-4 text-ink-foreground"
+        >
+          <div className="marquee flex w-max gap-12 font-heading text-3xl italic sm:text-4xl">
+            {[0, 1].map((copy) => (
+              <ul
+                key={copy}
+                aria-hidden={copy === 1 ? 'true' : undefined}
+                className="flex shrink-0 gap-12"
+              >
+                {PROBLEMS.map((problem) => (
+                  <li key={problem} className="flex items-center gap-12">
+                    {problem}
+                    <span aria-hidden="true" className="size-3 rotate-45 bg-marigold" />
+                  </li>
+                ))}
+                {PROBLEMS.map((problem) => (
+                  <li key={`${problem}-again`} className="flex items-center gap-12">
+                    {problem}
+                    <span aria-hidden="true" className="size-3 rotate-45 bg-primary" />
+                  </li>
+                ))}
+              </ul>
+            ))}
+          </div>
+        </section>
+
+        <section aria-labelledby="inputs-title" className="border-y border-foreground/15 bg-sand">
+          <div className={`${SECTION} py-20`}>
+            <p className="text-sm font-semibold tracking-[0.18em] text-primary uppercase">
+              Four ways in
+            </p>
+            <h2 id="inputs-title" className="mt-3 max-w-3xl text-4xl sm:text-5xl">
+              Tell us in whatever way is easiest
+            </h2>
+            <ul className="mt-12 grid gap-px overflow-hidden border-2 border-ink bg-ink sm:grid-cols-2 lg:grid-cols-4">
+              {INPUTS.map(({ icon: Icon, title, text }, index) => (
+                <li
+                  key={title}
+                  className="group bg-card p-6 transition-colors duration-200 hover:bg-marigold"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="font-heading text-5xl font-semibold text-foreground/25 transition-colors group-hover:text-foreground/60"
+                  >
+                    {String(index + 1).padStart(2, '0')}
+                  </span>
+                  <Icon
+                    aria-hidden="true"
+                    className="mt-6 size-8 text-primary transition-transform duration-200 group-hover:-translate-y-1 group-hover:text-foreground"
+                  />
+                  <h3 className="mt-4 text-2xl">{title}</h3>
+                  <p className="mt-1 text-foreground/75">{text}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        <section
+          id="how"
+          aria-labelledby="how-title"
+          className="street-grid bg-ink text-ink-foreground"
+        >
+          <div className={`${SECTION} py-24`}>
+            <p className="text-sm font-semibold tracking-[0.18em] text-marigold uppercase">
+              The route
+            </p>
+            <h2 id="how-title" className="mt-3 max-w-3xl text-4xl sm:text-5xl">
+              From your street to a closed work order
+            </h2>
+            <ol className="mt-16 grid gap-10 md:grid-cols-5 md:gap-6">
+              {STEPS.map((step, index) => (
+                <li key={step.title} className="group relative">
+                  {index < STEPS.length - 1 ? (
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-8 left-14 hidden h-0 w-[calc(100%-2rem)] border-t-2 border-dashed border-ink-muted/50 md:block"
+                    />
+                  ) : null}
+                  <span className="relative flex size-16 items-center justify-center rounded-full border-2 border-marigold bg-ink font-heading text-3xl font-semibold text-marigold transition-colors duration-200 group-hover:bg-marigold group-hover:text-signal-foreground">
+                    {index + 1}
+                  </span>
+                  <h3 className="mt-5 text-2xl">{step.title}</h3>
+                  <p className="mt-2 text-ink-muted">{step.text}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        <section
+          id="capabilities"
+          aria-labelledby="capabilities-title"
+          className={`${SECTION} grid gap-12 py-24 lg:grid-cols-[4fr_8fr] lg:gap-20`}
+        >
+          <div className="lg:sticky lg:top-8 lg:self-start">
+            <p className="text-sm font-semibold tracking-[0.18em] text-primary uppercase">
+              What it does
+            </p>
+            <h2 id="capabilities-title" className="mt-3 text-4xl sm:text-5xl">
+              AI does the paperwork. People make the calls.
+            </h2>
+            <p className="mt-5 text-lg text-foreground/75">
+              Five agents read, check, rate, route and draft. Nothing they are unsure about is acted
+              on without a person.
+            </p>
+          </div>
+          <ul className="grid gap-x-10 sm:grid-cols-2">
+            {CAPABILITIES.map(({ icon: Icon, title, text }) => (
+              <li
+                key={title}
+                className="group border-t-2 border-foreground py-7 transition-colors duration-200 hover:bg-sand"
+              >
+                <div className="flex items-center gap-3">
+                  <Icon
+                    aria-hidden="true"
+                    className="size-6 shrink-0 text-primary transition-transform duration-200 group-hover:scale-110"
+                  />
+                  <h3 className="text-2xl">{title}</h3>
+                </div>
+                <p className="mt-2 text-foreground/75">{text}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section aria-label="By design" className="bg-marigold text-signal-foreground">
+          <dl className={`${SECTION} grid grid-cols-2 gap-x-6 gap-y-10 py-16 lg:grid-cols-4`}>
+            {FACTS.map((fact) => (
+              <div key={fact.label} className="flex flex-col-reverse border-t-2 border-ink pt-4">
+                <dt className="mt-1 text-lg font-medium">{fact.label}</dt>
+                <dd className="font-heading text-7xl leading-none font-semibold sm:text-8xl">
+                  {fact.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+
+        <section className="bg-primary text-primary-foreground">
+          <div className={`${SECTION} py-24 text-center`}>
+            <h2 className="mx-auto max-w-4xl text-5xl sm:text-6xl">
+              Something broken on your street?
+            </h2>
+            <p className="mt-4 text-xl text-primary-foreground/90">
+              Create a free citizen account and send your first report.
+            </p>
+            <div className="mt-9 flex flex-wrap justify-center gap-3">
+              <Button
+                asChild
+                size="lg"
+                className="h-14 bg-ink px-7 text-lg text-ink-foreground hover:bg-background hover:text-foreground"
+              >
+                <Link to="/register">Get started</Link>
+              </Button>
+              <Button
+                asChild
+                size="lg"
+                variant="outline"
+                className="h-14 border-2 border-primary-foreground bg-transparent px-7 text-lg text-primary-foreground hover:bg-primary-foreground hover:text-primary"
+              >
+                <Link to="/login">I already have an account</Link>
+              </Button>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer className="bg-ink text-ink-foreground">
+        <div
+          className={`${SECTION} flex flex-wrap items-center justify-between gap-3 py-8 text-sm text-ink-muted`}
+        >
+          <Brand className="text-ink-foreground" />
+          <p>In an emergency, contact the emergency services directly.</p>
+        </div>
+      </footer>
+    </div>
+  )
+}

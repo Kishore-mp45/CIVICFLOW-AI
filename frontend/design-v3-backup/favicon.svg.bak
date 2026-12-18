@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="CivicFlow AI">
+  <rect width="32" height="32" rx="9" fill="#1764d8"/>
+  <path d="M9 23c0-7 14-7 14-14" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="9" cy="23" r="3.5" fill="#7ee0d3"/>
+  <circle cx="23" cy="9" r="3.5" fill="#ffffff"/>
+</svg>

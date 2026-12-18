@@ -41,7 +41,7 @@ export function StatusRoute({ status }) {
               className={cn(
                 'absolute top-7 bottom-0 left-[0.8125rem] w-0.5 group-last:hidden',
                 'sm:top-[0.8125rem] sm:right-[calc(-50%+1rem)] sm:bottom-auto sm:left-[calc(50%+1rem)] sm:h-0.5 sm:w-auto',
-                index < current ? 'bg-signal' : 'bg-white/20',
+                index < current ? 'bg-signal' : 'bg-ink-foreground/15',
               )}
             />
             <span
@@ -50,7 +50,7 @@ export function StatusRoute({ status }) {
                 'flex size-7 shrink-0 items-center justify-center rounded-full border-2',
                 done && 'border-signal bg-signal text-signal-foreground',
                 !done && here && 'border-signal ring-4 ring-signal/25',
-                !done && !here && 'border-white/30',
+                !done && !here && 'border-ink-foreground/25',
               )}
             >
               {done ? <CheckIcon className="size-4" /> : null}

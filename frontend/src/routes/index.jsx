@@ -18,6 +18,8 @@ export const routes = [
     HydrateFallback: AppLoading,
     children: [
       { index: true, Component: RootRedirect },
+      // Design v4 preview. The original landing page stays at "/".
+      { path: 'landing-v4', lazy: page(() => import('@/features/landing/LandingPageV4')) },
       {
         Component: PublicLayout,
         children: [
@@ -95,6 +97,10 @@ export const routes = [
                         lazy: page(() => import('@/features/dashboard/DashboardPage')),
                       },
                       {
+                        path: 'city',
+                        lazy: page(() => import('@/features/city/CityDashboardPage')),
+                      },
+                      {
                         path: 'map',
                         lazy: page(() => import('@/features/dashboard/ComplaintMapPage')),
                       },
@@ -120,6 +126,10 @@ export const routes = [
                       {
                         path: 'dashboard',
                         lazy: page(() => import('@/features/dashboard/DashboardPage')),
+                      },
+                      {
+                        path: 'city',
+                        lazy: page(() => import('@/features/city/CityDashboardPage')),
                       },
                       {
                         path: 'map',
@@ -159,6 +169,10 @@ export const routes = [
                       {
                         path: 'dashboard',
                         lazy: page(() => import('@/features/dashboard/DashboardPage')),
+                      },
+                      {
+                        path: 'city',
+                        lazy: page(() => import('@/features/city/CityDashboardPage')),
                       },
                       {
                         path: 'map',

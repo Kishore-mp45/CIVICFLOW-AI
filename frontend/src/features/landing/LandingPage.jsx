@@ -1,298 +1,500 @@
+/*
+ * The public landing page (design v3, "living smart city").
+ * The hero city is an illustration (features/city/useDemoCity.js), not municipal data.
+ */
+import {
+  motion,
+  useMotionValue,
+  useReducedMotion,
+  useScroll,
+  useSpring,
+  useTransform,
+} from 'framer-motion'
 import {
   ArrowRightIcon,
   AudioLinesIcon,
-  BellRingIcon,
+  Building2Icon,
   CameraIcon,
   FileTextIcon,
-  GaugeIcon,
-  MapPinIcon,
   MessageSquareTextIcon,
-  ShieldCheckIcon,
-  SignpostIcon,
-  UserCheckIcon,
+  RouteIcon,
+  SparklesIcon,
 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
+import { AgentNetwork } from '@/components/agents/AgentNetwork'
+import { CityScene } from '@/components/city/CityScene'
 import { Brand } from '@/components/layout/Brand'
 import { SkipLink } from '@/components/layout/SkipLink'
 import { Button } from '@/components/ui/button'
+import { DEMO_STEPS, useDemoCity } from '@/features/city/useDemoCity'
 import { usePageTitle } from '@/hooks/usePageTitle'
+import { cn } from '@/lib/utils'
 
-const INPUTS = [
+const SECTION = 'mx-auto w-full max-w-6xl px-5 sm:px-8'
+
+const NAV_LINK =
+  'hidden min-h-11 items-center rounded-full px-3 text-[0.95rem] font-medium text-foreground/70 transition-colors hover:text-foreground md:flex'
+
+const STORY = [
+  {
+    icon: Building2Icon,
+    color: '#4a5fd1',
+    title: 'Buildings are departments',
+    text: 'Water, roads, lighting, sanitation: each department has its own building, with its live workload on the door.',
+  },
+  {
+    icon: SparklesIcon,
+    color: '#1f6fe0',
+    title: 'Markers are grievances',
+    text: 'Every report becomes a glowing marker. You can follow it from the Citizen Hub to the team fixing it.',
+  },
+  {
+    icon: RouteIcon,
+    color: '#1f9d57',
+    title: 'Roads tell the story',
+    text: 'Blue routes are grievances on the move. When the work is done, the route turns green.',
+  },
+]
+
+const VOICES = [
   { icon: MessageSquareTextIcon, title: 'Write it', text: 'A few lines are enough.' },
   { icon: CameraIcon, title: 'Photograph it', text: 'Show the pothole, the bin, the leak.' },
   { icon: AudioLinesIcon, title: 'Say it', text: 'Tamil, English, Hindi, Malayalam or Telugu.' },
-  { icon: FileTextIcon, title: 'Attach it', text: 'PDF and Word letters are read too.' },
+  { icon: FileTextIcon, title: 'Attach it', text: 'Letters in PDF and Word are read too.' },
 ]
 
-const STEPS = [
-  { title: 'Report', text: 'Describe the problem and drop a pin on the map.' },
-  { title: 'Check', text: 'The details, location and possible duplicates are verified.' },
-  { title: 'Decide', text: 'Staff review the suggested priority and department.' },
-  { title: 'Fix', text: 'A department officer carries out the work order.' },
-  { title: 'Confirm', text: 'You see the result, rate it, or ask for it to be reopened.' },
+const ROLES = [
+  { title: 'Citizens', text: 'Report a problem and follow it to the fix.' },
+  { title: 'Municipal Staff', text: 'Review what the AI suggests, then approve or correct it.' },
+  { title: 'Department Officers', text: 'Receive clear work orders and close them with proof.' },
+  { title: 'Admins', text: 'Manage departments, policies, people and the audit trail.' },
 ]
 
-const CAPABILITIES = [
-  {
-    icon: ShieldCheckIcon,
-    title: 'Verification',
-    text: 'Missing details are asked for, and reports of the same problem are linked.',
-  },
-  {
-    icon: GaugeIcon,
-    title: 'Fair prioritisation',
-    text: 'AI rates the impact factors. A fixed, published calculation gives the score.',
-  },
-  {
-    icon: SignpostIcon,
-    title: 'Department routing',
-    text: 'Only departments that exist can be chosen, with the policy passage cited.',
-  },
-  {
-    icon: UserCheckIcon,
-    title: 'People decide',
-    text: 'Hazards, doubts and low confidence always go to a member of staff.',
-  },
-  {
-    icon: MapPinIcon,
-    title: 'Mapped to your ward',
-    text: 'Each report is placed in its area and shown on the municipal map.',
-  },
-  {
-    icon: BellRingIcon,
-    title: 'Followed to the end',
-    text: 'A timeline and notifications show every change of status.',
-  },
-]
+/**
+ * Whole-city frames for the hero. On wide screens the city sits on the right with open water
+ * behind the copy on the left; on narrow ones it sits low, under the copy.
+ */
+const HERO_BOX_WIDE = [-1010, -250, 1440, 830]
+const HERO_BOX_NARROW = [-470, -900, 940, 1500]
 
-// Facts about how the product is built, not claims about its results.
-const FACTS = [
-  { value: '5', label: 'specialist AI agents' },
-  { value: '5', label: 'spoken languages' },
-  { value: '4', label: 'roles with separate access' },
-  { value: '100%', label: 'of status changes recorded' },
-]
+function useWide() {
+  const query = '(min-width: 1024px)'
+  const [wide, setWide] = useState(() =>
+    typeof window === 'undefined' || !window.matchMedia ? true : window.matchMedia(query).matches,
+  )
+  useEffect(() => {
+    if (!window.matchMedia) return undefined
+    const list = window.matchMedia(query)
+    const onChange = () => setWide(list.matches)
+    list.addEventListener('change', onChange)
+    return () => list.removeEventListener('change', onChange)
+  }, [])
+  return wide
+}
 
-const SECTION = 'mx-auto w-full max-w-6xl px-4 sm:px-6'
+/**
+ * The full-screen hero city. It flies in on load, leans gently towards the pointer, and sinks
+ * away as the page scrolls.
+ */
+function HeroCity({ demo, scrollYProgress }) {
+  const reduce = useReducedMotion()
+  const wide = useWide()
+  const px = useMotionValue(0)
+  const py = useMotionValue(0)
+  const sx = useSpring(px, { stiffness: 50, damping: 18 })
+  const sy = useSpring(py, { stiffness: 50, damping: 18 })
+  const sinkY = useTransform(scrollYProgress, [0, 1], [0, 160])
+  const sinkScale = useTransform(scrollYProgress, [0, 1], [1, 1.12])
 
-/** A sample journey, drawn to explain the product. It is labelled as an example. */
-function JourneyPreview() {
-  const stops = [
-    ['Received', 'Photo and voice note', true],
-    ['Checked', 'No duplicate found', true],
-    ['With Roads department', 'High priority', true],
-    ['Being fixed', 'Crew on site', false],
-  ]
+  useEffect(() => {
+    if (reduce) return undefined
+    const onMove = (event) => {
+      px.set((event.clientX / window.innerWidth - 0.5) * -26)
+      py.set((event.clientY / window.innerHeight - 0.5) * -16)
+    }
+    window.addEventListener('pointermove', onMove)
+    return () => window.removeEventListener('pointermove', onMove)
+  }, [reduce, px, py])
+
   return (
-    <figure className="rounded-3xl bg-card p-6 text-card-foreground shadow-lift sm:p-8">
-      <figcaption className="flex items-center justify-between gap-3">
-        <span className="font-heading text-lg font-semibold">Pothole near a bus stand</span>
-        <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium">Example</span>
-      </figcaption>
-      <ol className="mt-6 flex flex-col">
-        {stops.map(([title, detail, done], index) => (
-          <li key={title} className="relative flex gap-4 pb-6 last:pb-0">
-            {index < stops.length - 1 ? (
-              <span
-                aria-hidden="true"
-                className={`absolute top-5 left-[9px] h-full w-0.5 ${done ? 'bg-primary' : 'bg-border'}`}
+    <motion.div
+      aria-hidden="true"
+      style={reduce ? undefined : { y: sinkY, scale: sinkScale }}
+      className="absolute inset-0"
+    >
+      <motion.div style={reduce ? undefined : { x: sx, y: sy }} className="absolute -inset-8">
+        <CityScene
+          className="h-full"
+          fit="cover"
+          baseBox={wide ? HERO_BOX_WIDE : HERO_BOX_NARROW}
+          sites={demo.sites}
+          routes={demo.routes}
+          markers={demo.markers}
+          bubbles={demo.bubbles}
+          focusRouteIds={demo.focusRouteIds}
+        />
+      </motion.div>
+    </motion.div>
+  )
+}
+
+/** The six steps of the showcase journey, kept in step with the city. */
+function JourneySteps({ step }) {
+  return (
+    <ol
+      className="mx-auto grid max-w-5xl grid-cols-3 gap-x-5 gap-y-3 rounded-3xl border border-white/70 bg-white/70 px-5 py-4 shadow-[0_24px_60px_-30px_rgb(15_42_74/0.45)] backdrop-blur-xl lg:grid-cols-6"
+      aria-label="How a grievance travels"
+    >
+      {DEMO_STEPS.map((label, index) => {
+        const active = index === step
+        const done = index < step
+        return (
+          <li key={label} className="flex flex-col gap-2">
+            <span aria-hidden="true" className="h-1 overflow-hidden rounded-full bg-slate-200">
+              <motion.span
+                className={cn(
+                  'block h-full rounded-full',
+                  index === DEMO_STEPS.length - 1 ? 'bg-[#1f9d57]' : 'bg-primary',
+                )}
+                initial={false}
+                animate={{ width: done || active ? '100%' : '0%' }}
+                transition={{ duration: active ? 1.6 : 0.3, ease: 'easeOut' }}
               />
-            ) : null}
+            </span>
             <span
-              aria-hidden="true"
-              className={`relative mt-0.5 size-5 shrink-0 rounded-full border-4 ${done ? 'border-primary bg-card' : 'animate-pulse border-signal bg-signal'}`}
-            />
-            <span>
-              <span className="block font-semibold">{title}</span>
-              <span className="text-sm text-muted-foreground">{detail}</span>
+              className={cn(
+                'text-[0.8rem] leading-snug transition-colors sm:text-sm',
+                active ? 'font-semibold text-foreground' : 'text-muted-foreground',
+              )}
+            >
+              {label}
             </span>
           </li>
-        ))}
-      </ol>
-    </figure>
+        )
+      })}
+    </ol>
+  )
+}
+
+function FloatingNote({ className, dot, title, text, delay }) {
+  return (
+    <motion.div
+      aria-hidden="true"
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay, duration: 0.7, ease: 'easeOut' }}
+      className={cn('pointer-events-none absolute z-10 hidden lg:block', className)}
+    >
+      <div
+        className="cf-float flex items-center gap-3 rounded-2xl border border-white/80 bg-white/80 px-4 py-3 shadow-[0_18px_40px_-20px_rgb(15_42_74/0.35)] backdrop-blur-md"
+        style={{ animationDelay: `${delay}s` }}
+      >
+        <span className="size-2.5 rounded-full" style={{ background: dot }} />
+        <span className="text-sm leading-tight">
+          <span className="block font-semibold">{title}</span>
+          <span className="text-muted-foreground">{text}</span>
+        </span>
+      </div>
+    </motion.div>
   )
 }
 
 export default function LandingPage() {
-  usePageTitle('Report it. Track it. Get it fixed.')
+  usePageTitle(null)
+  const reduce = useReducedMotion()
+  const demo = useDemoCity({ playing: !reduce })
+  const heroRef = useRef(null)
+  const { scrollYProgress: heroProgress } = useScroll({
+    target: heroRef,
+    offset: ['start start', 'end start'],
+  })
+  const copyOpacity = useTransform(heroProgress, [0, 0.45], [1, 0])
+  const copyY = useTransform(heroProgress, [0, 0.45], [0, -60])
+  const rise = (i) => ({
+    initial: { opacity: 0, y: 18 },
+    animate: { opacity: 1, y: 0 },
+    transition: { delay: 0.08 * i, duration: 0.7, ease: [0.2, 0.7, 0.2, 1] },
+  })
 
   return (
-    <div className="flex min-h-svh flex-col">
+    <div className="min-h-svh bg-background">
       <SkipLink />
-      <header className="bg-ink text-ink-foreground">
-        <div className={`${SECTION} flex flex-wrap items-center justify-between gap-2 py-3`}>
+      <header className="sticky top-0 z-30 border-b border-transparent bg-white/70 backdrop-blur-xl supports-[backdrop-filter]:bg-white/60">
+        <div className={cn(SECTION, 'flex h-16 items-center justify-between gap-4')}>
           <Brand />
-          <nav aria-label="Main" className="flex items-center gap-1 sm:gap-2">
-            <a
-              href="#how"
-              className="hidden min-h-11 items-center rounded-lg px-3 text-ink-muted hover:text-ink-foreground md:flex"
-            >
+          <nav aria-label="Main" className="flex items-center gap-1">
+            <a href="#explore" className={NAV_LINK}>
               How it works
             </a>
-            <a
-              href="#capabilities"
-              className="hidden min-h-11 items-center rounded-lg px-3 text-ink-muted hover:text-ink-foreground md:flex"
-            >
-              Capabilities
+            <a href="#agents" className={NAV_LINK}>
+              AI agents
             </a>
-            <Button
-              asChild
-              variant="ghost"
-              className="text-ink-foreground hover:bg-white/10 hover:text-ink-foreground"
+            <a href="#voices" className={NAV_LINK}>
+              For citizens
+            </a>
+            <Link
+              to="/login"
+              className="flex min-h-11 items-center rounded-full px-3 text-[0.95rem] font-medium text-foreground/80 hover:text-foreground"
             >
-              <Link to="/login">Sign in</Link>
-            </Button>
-            <Button asChild className="bg-signal text-signal-foreground hover:bg-signal/90">
-              <Link to="/register">Create account</Link>
+              Sign in
+            </Link>
+            <Button asChild className="ml-1 hidden rounded-full sm:inline-flex">
+              <Link to="/citizen/new">Submit grievance</Link>
             </Button>
           </nav>
         </div>
       </header>
 
-      <main id="main-content" tabIndex={-1} className="flex flex-col outline-none">
-        <section className="street-grid bg-ink text-ink-foreground">
+      <main id="main-content" tabIndex={-1} className="outline-none">
+        <section
+          ref={heroRef}
+          className="relative isolate flex h-[calc(100svh-4rem)] min-h-[620px] flex-col overflow-hidden bg-[#d6ebf4]"
+        >
+          <HeroCity demo={demo} scrollYProgress={heroProgress} />
+          {/* Haze over the far water so the headline reads cleanly, and a fade into the page. */}
           <div
-            className={`${SECTION} grid items-center gap-12 py-14 lg:grid-cols-[7fr_5fr] lg:py-24`}
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[62%] bg-[linear-gradient(180deg,#ffffff_0%,rgb(255_255_255/0.92)_45%,transparent_100%)] lg:inset-y-0 lg:right-auto lg:h-auto lg:w-[58%] lg:bg-[linear-gradient(90deg,#ffffff_0%,rgb(255_255_255/0.9)_50%,transparent_100%)]"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-background via-background/60 to-transparent"
+          />
+          <p className="sr-only">
+            Illustration: a miniature city on a lake where grievances travel as glowing markers from
+            the Citizen Hub, through the AI operations centre, to department buildings.
+          </p>
+
+          <motion.div
+            style={reduce ? undefined : { opacity: copyOpacity, y: copyY }}
+            className={cn(
+              SECTION,
+              'relative z-10 pt-[clamp(2rem,7vh,5rem)] text-center lg:flex lg:flex-1 lg:flex-col lg:justify-center lg:pt-0 lg:pb-32 lg:text-left',
+            )}
           >
-            <div>
-              <p className="inline-flex items-center gap-2 rounded-full border border-white/20 px-3 py-1 text-sm text-ink-muted">
-                <span aria-hidden="true" className="size-2 rounded-full bg-signal" />
-                Municipal complaints, handled in the open
-              </p>
-              <h1
-                data-hero
-                className="mt-5 font-heading text-5xl leading-[1.05] font-bold text-balance sm:text-6xl"
+            <motion.p
+              {...rise(0)}
+              className="mx-auto inline-flex items-center gap-2 self-start lg:mx-0 rounded-full border border-border bg-white/80 px-3.5 py-1.5 text-sm font-medium text-muted-foreground shadow-sm"
+            >
+              <span className="relative flex size-2">
+                <span className="absolute inline-flex size-full animate-ping rounded-full bg-teal-500 opacity-60" />
+                <span className="relative inline-flex size-2 rounded-full bg-teal-600" />
+              </span>
+              AI governance for a living city
+            </motion.p>
+            <motion.h1
+              {...rise(1)}
+              data-hero
+              className="mx-auto mt-6 max-w-4xl text-[clamp(2.4rem,1.3rem+4.2vw,4.5rem)] lg:mx-0 lg:max-w-[36rem] leading-[1.02] font-semibold tracking-[-0.035em]"
+            >
+              A Smarter City Starts With{' '}
+              <span className="bg-gradient-to-r from-[#1764d8] to-[#0f9488] bg-clip-text text-transparent">
+                Every Voice.
+              </span>
+            </motion.h1>
+            <motion.p
+              {...rise(2)}
+              className="mx-auto mt-5 max-w-2xl text-lg text-muted-foreground sm:text-xl lg:mx-0 lg:max-w-md"
+            >
+              CivicFlow AI turns every citizen grievance into a tracked journey through the city:
+              understood by AI, checked by people, and delivered to the department that can fix it.
+            </motion.p>
+            <motion.div
+              {...rise(3)}
+              className="mt-8 flex flex-wrap items-center justify-center gap-3 lg:justify-start"
+            >
+              <Button
+                asChild
+                size="lg"
+                className="h-12 rounded-full px-6 text-base shadow-[0_12px_30px_-12px_rgb(23_100_216/0.7)]"
               >
-                <span className="block">Report it. </span>
-                <span className="block">Track it. </span>
-                <span className="block text-signal">Get it fixed.</span>
-              </h1>
-              <p className="mt-5 max-w-xl text-lg text-ink-muted">
-                CivicFlow AI turns a photo, a voice note or a few words about your street into a
-                work order for the right department, and shows you every step until it is done.
-              </p>
-              <div className="mt-8 flex flex-wrap gap-3">
-                <Button
-                  asChild
-                  size="lg"
-                  className="bg-signal text-signal-foreground hover:bg-signal/90"
+                <Link to="/citizen/new">
+                  Submit Grievance
+                  <ArrowRightIcon aria-hidden="true" data-icon="inline-end" />
+                </Link>
+              </Button>
+              <Button
+                asChild
+                variant="outline"
+                size="lg"
+                className="h-12 rounded-full bg-white/80 px-6 text-base"
+              >
+                <a href="#explore">Explore CivicFlow</a>
+              </Button>
+            </motion.div>
+            <motion.p {...rise(4)} className="mt-4 text-sm text-muted-foreground">
+              New here?{' '}
+              <Link
+                to="/register"
+                className="font-medium text-primary underline-offset-4 hover:underline"
+              >
+                Create a free citizen account
+              </Link>
+            </motion.p>
+          </motion.div>
+
+          <FloatingNote
+            className="top-[12%] left-[46%]"
+            dot="#1f6fe0"
+            title="New grievance"
+            text="Pothole on Market Road"
+            delay={2.2}
+          />
+          <FloatingNote
+            className="top-[18%] right-[3%]"
+            dot="#0f9488"
+            title="Routed by AI in 2.4s"
+            text="Roads and Potholes"
+            delay={2.8}
+          />
+          <FloatingNote
+            className="right-[4%] bottom-[30%]"
+            dot="#1f9d57"
+            title="Resolved"
+            text="Water leak on 4th Cross"
+            delay={3.4}
+          />
+
+          <div className="relative z-10 mt-auto px-4 pb-5 sm:px-8 sm:pb-8">
+            <JourneySteps step={demo.step} />
+          </div>
+        </section>
+
+        <section id="explore" className="scroll-mt-20 py-20 sm:py-28">
+          <div className={SECTION}>
+            <p className="text-sm font-semibold tracking-wider text-primary uppercase">
+              How it works
+            </p>
+            <h2 className="mt-3 max-w-3xl text-[clamp(1.9rem,1.3rem+2vw,3rem)] leading-tight tracking-[-0.025em]">
+              Open CivicFlow and you are looking at a living city.
+            </h2>
+            <div className="mt-12 grid gap-10 md:grid-cols-3">
+              {STORY.map(({ icon: Icon, color, title, text }, index) => (
+                <motion.div
+                  key={title}
+                  initial={{ opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, margin: '-80px' }}
+                  transition={{ delay: index * 0.1, duration: 0.6 }}
                 >
+                  <span
+                    className="flex size-11 items-center justify-center rounded-2xl"
+                    style={{ background: `${color}14`, color }}
+                  >
+                    <Icon aria-hidden="true" className="size-5" />
+                  </span>
+                  <h3 className="mt-4 text-xl">{title}</h3>
+                  <p className="mt-2 text-muted-foreground">{text}</p>
+                </motion.div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section
+          id="agents"
+          className="scroll-mt-20 bg-[linear-gradient(180deg,#f6f8fb_0%,#eef4fb_100%)] py-20 sm:py-28"
+        >
+          <div className={SECTION}>
+            <div className="mx-auto max-w-3xl text-center">
+              <p className="text-sm font-semibold tracking-wider text-[#0f7c74] uppercase">
+                The intelligence under the streets
+              </p>
+              <h2 className="mt-3 text-[clamp(1.9rem,1.3rem+2vw,3rem)] leading-tight tracking-[-0.025em]">
+                Five agents. One orchestrated graph. A person always decides.
+              </h2>
+              <p className="mt-4 text-lg text-muted-foreground">
+                LangGraph passes each grievance through specialist agents in order. Policies are
+                cited from real documents, priority comes from a published calculation, and anything
+                uncertain stops for a human.
+              </p>
+            </div>
+            <div className="mt-12 rounded-[2rem] border border-white bg-white/70 p-4 shadow-[0_40px_80px_-50px_rgb(15_42_74/0.45)] backdrop-blur sm:p-8">
+              <AgentNetwork demo title="Demonstration of the LangGraph agent pipeline" />
+            </div>
+          </div>
+        </section>
+
+        <section id="voices" className="scroll-mt-20 py-20 sm:py-28">
+          <div className={cn(SECTION, 'grid gap-14 lg:grid-cols-2')}>
+            <div>
+              <p className="text-sm font-semibold tracking-wider text-primary uppercase">
+                Every voice
+              </p>
+              <h2 className="mt-3 text-[clamp(1.9rem,1.3rem+2vw,2.75rem)] leading-tight tracking-[-0.025em]">
+                Report it the way that suits you.
+              </h2>
+              <ul className="mt-8 flex flex-col divide-y divide-border">
+                {VOICES.map(({ icon: Icon, title, text }) => (
+                  <li key={title} className="flex items-center gap-4 py-4">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground">
+                      <Icon aria-hidden="true" className="size-5" />
+                    </span>
+                    <span>
+                      <span className="block font-semibold">{title}</span>
+                      <span className="text-muted-foreground">{text}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <p className="text-sm font-semibold tracking-wider text-[#0f7c74] uppercase">
+                Every role
+              </p>
+              <h2 className="mt-3 text-[clamp(1.9rem,1.3rem+2vw,2.75rem)] leading-tight tracking-[-0.025em]">
+                One city, four ways in.
+              </h2>
+              <ul className="mt-8 flex flex-col divide-y divide-border">
+                {ROLES.map(({ title, text }) => (
+                  <li key={title} className="py-4">
+                    <span className="block font-semibold">{title}</span>
+                    <span className="text-muted-foreground">{text}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <section className="pb-24">
+          <div className={SECTION}>
+            <div className="relative overflow-hidden rounded-[2rem] bg-[linear-gradient(120deg,#eaf2fd_0%,#e3f5f2_100%)] px-6 py-14 text-center sm:px-12">
+              <h2 className="mx-auto max-w-2xl text-[clamp(1.75rem,1.2rem+1.8vw,2.5rem)] leading-tight tracking-[-0.02em]">
+                Your street. Your voice. A route to the fix.
+              </h2>
+              <div className="mt-8 flex flex-wrap justify-center gap-3">
+                <Button asChild size="lg" className="h-12 rounded-full px-6 text-base">
                   <Link to="/citizen/new">
-                    Report a problem
+                    Submit Grievance
                     <ArrowRightIcon aria-hidden="true" data-icon="inline-end" />
                   </Link>
                 </Button>
                 <Button
                   asChild
-                  size="lg"
                   variant="outline"
-                  className="border-white/30 bg-transparent text-ink-foreground hover:border-white/60 hover:bg-white/10 hover:text-ink-foreground"
+                  size="lg"
+                  className="h-12 rounded-full bg-white/80 px-6 text-base"
                 >
-                  <Link to="/citizen">Track my complaint</Link>
+                  <Link to="/login">Sign in to your portal</Link>
                 </Button>
               </div>
             </div>
-            <JourneyPreview />
-          </div>
-        </section>
-
-        <section aria-labelledby="inputs-title" className={`${SECTION} py-16`}>
-          <h2 id="inputs-title" className="text-3xl">
-            Tell us in whatever way is easiest
-          </h2>
-          <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {INPUTS.map(({ icon: Icon, title, text }) => (
-              <li key={title} className="rounded-2xl border bg-card p-5 shadow-card">
-                <Icon aria-hidden="true" className="size-7 text-primary" />
-                <h3 className="mt-4 text-lg">{title}</h3>
-                <p className="mt-1 text-sm text-muted-foreground">{text}</p>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section id="how" aria-labelledby="how-title" className="border-y bg-card">
-          <div className={`${SECTION} py-16`}>
-            <h2 id="how-title" className="text-3xl">
-              From your street to a closed work order
-            </h2>
-            <ol className="mt-10 grid gap-8 md:grid-cols-5 md:gap-4">
-              {STEPS.map((step, index) => (
-                <li key={step.title} className="relative">
-                  {index < STEPS.length - 1 ? (
-                    <span
-                      aria-hidden="true"
-                      className="absolute top-5 left-10 hidden h-0.5 w-full bg-primary/30 md:block"
-                    />
-                  ) : null}
-                  <span className="relative flex size-10 items-center justify-center rounded-full bg-primary font-heading font-semibold text-primary-foreground">
-                    {index + 1}
-                  </span>
-                  <h3 className="mt-4 text-lg">{step.title}</h3>
-                  <p className="mt-1 text-sm text-muted-foreground">{step.text}</p>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </section>
-
-        <section
-          id="capabilities"
-          aria-labelledby="capabilities-title"
-          className={`${SECTION} py-16`}
-        >
-          <h2 id="capabilities-title" className="text-3xl">
-            AI does the paperwork. People make the calls.
-          </h2>
-          <p className="mt-3 max-w-2xl text-muted-foreground">
-            Five agents read, check, rate, route and draft. Nothing they are unsure about is acted
-            on without a person.
-          </p>
-          <ul className="mt-8 grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
-            {CAPABILITIES.map(({ icon: Icon, title, text }) => (
-              <li key={title} className="border-t-2 border-foreground/80 pt-4">
-                <Icon aria-hidden="true" className="size-6 text-primary" />
-                <h3 className="mt-3 text-xl">{title}</h3>
-                <p className="mt-1 text-muted-foreground">{text}</p>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section aria-label="By design" className="bg-ink text-ink-foreground">
-          <dl className={`${SECTION} grid grid-cols-2 gap-8 py-12 lg:grid-cols-4`}>
-            {FACTS.map((fact) => (
-              <div key={fact.label} className="flex flex-col-reverse">
-                <dt className="text-ink-muted">{fact.label}</dt>
-                <dd className="font-heading text-5xl font-bold text-signal">{fact.value}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-
-        <section className={`${SECTION} py-20 text-center`}>
-          <h2 className="text-4xl">Something broken on your street?</h2>
-          <p className="mt-3 text-muted-foreground">
-            Create a free citizen account and send your first report.
-          </p>
-          <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <Button asChild size="lg">
-              <Link to="/register">Get started</Link>
-            </Button>
-            <Button asChild size="lg" variant="outline">
-              <Link to="/login">I already have an account</Link>
-            </Button>
           </div>
         </section>
       </main>
 
-      <footer className="border-t bg-card">
+      <footer className="border-t border-border bg-white">
         <div
-          className={`${SECTION} flex flex-wrap items-center justify-between gap-3 py-6 text-sm text-muted-foreground`}
+          className={cn(
+            SECTION,
+            'flex flex-wrap items-center justify-between gap-4 py-8 text-sm text-muted-foreground',
+          )}
         >
-          <Brand className="text-foreground" />
-          <p>In an emergency, contact the emergency services directly.</p>
+          <Brand />
+          <p>Agentic municipal grievance management.</p>
         </div>
       </footer>
     </div>

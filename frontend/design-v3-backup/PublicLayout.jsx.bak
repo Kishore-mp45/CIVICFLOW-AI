@@ -1,0 +1,45 @@
+import { Suspense, lazy } from 'react'
+import { Outlet } from 'react-router-dom'
+
+import { Brand } from './Brand'
+import { SkipLink } from './SkipLink'
+
+const SideCity = lazy(() => import('./SideCity'))
+
+/** Frame for sign in, registration and similar pages: the living city beside the form. */
+export function PublicLayout() {
+  return (
+    <div className="grid min-h-svh lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">
+      <SkipLink />
+      <header className="relative flex flex-col justify-between gap-6 overflow-hidden bg-[radial-gradient(100%_80%_at_50%_0%,#ffffff_0%,#eef4fb_70%,#e6eef7_100%)] px-5 py-3 lg:px-12 lg:py-10">
+        <Brand />
+        <div className="hidden lg:block">
+          <p className="max-w-lg text-4xl leading-[1.08] font-semibold tracking-[-0.03em] text-balance">
+            Every grievance has a{' '}
+            <span className="bg-gradient-to-r from-[#1764d8] to-[#0f9488] bg-clip-text text-transparent">
+              route to a fix.
+            </span>
+          </p>
+          <p className="mt-3 max-w-md text-muted-foreground">
+            Reported by a citizen, understood by AI, checked by people, fixed by a department.
+          </p>
+          <div aria-hidden="true" className="-mx-6 mt-4">
+            <Suspense fallback={null}>
+              <SideCity />
+            </Suspense>
+          </div>
+        </div>
+        <p className="hidden text-sm text-muted-foreground lg:block">
+          Illustration. Your portal shows the live city.
+        </p>
+      </header>
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="mx-auto flex w-full max-w-md flex-col justify-center px-4 py-8 outline-none sm:py-12"
+      >
+        <Outlet />
+      </main>
+    </div>
+  )
+}

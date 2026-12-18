@@ -17,7 +17,8 @@ import { SkipLink } from './SkipLink'
 function navClass({ isActive }) {
   return cn(
     'flex min-h-11 items-center gap-3 rounded-lg px-3 text-[0.95rem] font-medium text-ink-muted transition-colors hover:bg-white/10 hover:text-ink-foreground',
-    isActive && 'bg-white/12 text-ink-foreground shadow-[inset_3px_0_0_var(--signal)]',
+    isActive &&
+      'bg-background text-foreground shadow-[inset_3px_0_0_var(--primary)] hover:bg-background hover:text-foreground',
   )
 }
 
@@ -62,14 +63,14 @@ export function PortalLayout() {
   return (
     <div className="flex min-h-svh flex-col lg:flex-row">
       <SkipLink />
-      <header className="bg-ink text-ink-foreground lg:sticky lg:top-0 lg:flex lg:h-svh lg:w-64 lg:shrink-0 lg:flex-col lg:overflow-y-auto">
+      <header className="border-foreground/20 bg-ink text-ink-foreground max-lg:border-b lg:border-r lg:sticky lg:top-0 lg:flex lg:h-svh lg:w-64 lg:shrink-0 lg:flex-col lg:overflow-y-auto">
         <div className="flex items-center justify-between gap-3 px-4 py-3 lg:px-5 lg:py-5">
-          <Brand to={homePathFor(user.role)} />
+          <Brand to={homePathFor(user.role)} tone="dark" />
           <div className="flex items-center gap-1">
             <NotificationBell unreadCount={unreadCount} onChanged={announceChange} />
             <button
               type="button"
-              className="flex size-11 items-center justify-center rounded-lg hover:bg-white/10 lg:hidden"
+              className="flex size-11 items-center justify-center rounded-sm hover:bg-white/10 lg:hidden"
               aria-expanded={menuOpen}
               aria-controls="app-menu"
               aria-label={menuOpen ? 'Close menu' : 'Open menu'}
@@ -103,7 +104,7 @@ export function PortalLayout() {
                   Notifications
                   {unreadCount > 0 ? (
                     <Badge
-                      className="ml-auto bg-signal text-signal-foreground"
+                      className="ml-auto bg-primary text-primary-foreground"
                       aria-label={`${unreadCount} unread notifications`}
                     >
                       {unreadCount}
@@ -132,11 +133,11 @@ export function PortalLayout() {
             </nav>
           ) : null}
 
-          <div className="mt-auto flex flex-col gap-3 border-t border-white/15 pt-4">
+          <div className="mt-auto flex flex-col gap-3 border-t border-ink-foreground/20 pt-4">
             <div className="flex items-center gap-3 px-2">
               <span
                 aria-hidden="true"
-                className="flex size-9 shrink-0 items-center justify-center rounded-full bg-signal font-heading font-semibold text-signal-foreground uppercase"
+                className="flex size-9 shrink-0 items-center justify-center rounded-sm bg-background font-heading font-medium text-foreground uppercase"
               >
                 {user.email.slice(0, 1)}
               </span>
@@ -161,7 +162,13 @@ export function PortalLayout() {
       <main
         id="main-content"
         tabIndex={-1}
-        className="mx-auto w-full max-w-6xl min-w-0 flex-1 px-4 py-6 outline-none sm:px-6 sm:py-8 lg:px-10 lg:py-10"
+        className={cn(
+          'w-full min-w-0 flex-1 outline-none',
+          // The city view is a full-bleed stage; every other page keeps the reading width.
+          /\/city\/?$/.test(pathname)
+            ? 'relative'
+            : 'mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8 lg:px-10 lg:py-10',
+        )}
       >
         <Outlet />
       </main>

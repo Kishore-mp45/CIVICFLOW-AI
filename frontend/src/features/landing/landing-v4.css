@@ -1,0 +1,257 @@
+/*
+ * Landing page, design v4 ("The Civic Gazette"): newsprint paper, ink green, one vermilion accent.
+ * Everything is scoped under .v4 so nothing leaks into the portals. The original landing page
+ * (LandingPage.jsx, design v3) is untouched.
+ */
+@import '@fontsource-variable/fraunces/full.css';
+@import '@fontsource-variable/fraunces/full-italic.css';
+
+.v4 {
+  --paper: #f3ecdf;
+  --paper-deep: #e9e0cf;
+  --card-paper: #faf6ec;
+  --ink: #14201b;
+  --forest: #1f3d33;
+  --muted: #5a574c; /* 6:1 on paper */
+  --vermilion: #b23a18; /* 5:1 on paper, 6:1 with white text */
+  --vermilion-dark: #8f2d11;
+  --rule: rgb(20 32 27 / 0.18);
+
+  --serif: 'Fraunces Variable', 'Iowan Old Style', Georgia, 'Noto Serif', serif;
+
+  background: var(--paper);
+  color: var(--ink);
+  min-height: 100svh;
+  position: relative;
+}
+
+/* Paper grain, very faint. Decorative only. */
+.v4::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.5;
+  background-image: radial-gradient(rgb(20 32 27 / 0.07) 0.7px, transparent 0.7px);
+  background-size: 5px 5px;
+}
+.v4 > * {
+  position: relative;
+  z-index: 1;
+}
+
+.v4 :is(h1, h2, h3) {
+  font-family: var(--serif);
+  font-variation-settings: 'opsz' 144;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.v4 em {
+  font-style: italic;
+  font-variation-settings:
+    'opsz' 144,
+    'SOFT' 100,
+    'WONK' 1;
+}
+
+/* Small tracked caps used for labels and section numbers. */
+.v4 .kicker {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.v4 .rule {
+  border-color: var(--rule);
+}
+
+/* ---------- Buttons ---------- */
+.v4 .btn {
+  display: inline-flex;
+  min-height: 3rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  padding: 0 1.5rem;
+  border: 1.5px solid var(--ink);
+  font-weight: 600;
+  font-size: 1rem;
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    transform 0.2s,
+    box-shadow 0.2s;
+}
+.v4 .btn-solid {
+  background: var(--vermilion);
+  border-color: var(--vermilion);
+  color: #fff;
+  box-shadow: 4px 4px 0 var(--ink);
+}
+.v4 .btn-solid:hover {
+  background: var(--vermilion-dark);
+  border-color: var(--vermilion-dark);
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+.v4 .btn-line:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+.v4 .btn svg {
+  transition: transform 0.2s;
+}
+.v4 .btn:hover svg {
+  transform: translateX(4px);
+}
+.v4 .btn-on-red {
+  background: var(--paper);
+  border-color: var(--paper);
+  color: var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+.v4 .btn-on-red:hover {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0 var(--ink);
+  background: #fff;
+}
+.v4 .btn-line-on-red {
+  border-color: var(--paper);
+  color: var(--paper);
+}
+.v4 .btn-line-on-red:hover {
+  background: var(--paper);
+  color: var(--vermilion-dark);
+}
+
+/* ---------- Navigation ---------- */
+.v4 .nav-link {
+  white-space: nowrap;
+  position: relative;
+  display: none;
+  min-height: 2.75rem;
+  align-items: center;
+  padding: 0 0.75rem;
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: var(--ink);
+}
+.v4 .nav-link::after {
+  content: '';
+  position: absolute;
+  left: 0.75rem;
+  right: 0.75rem;
+  bottom: 0.55rem;
+  height: 1.5px;
+  background: var(--vermilion);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.25s;
+}
+.v4 .nav-link:hover::after,
+.v4 .nav-link:focus-visible::after {
+  transform: scaleX(1);
+}
+@media (min-width: 768px) {
+  .v4 .nav-link {
+    display: flex;
+  }
+}
+
+/* ---------- Hero plate (the framed city) ---------- */
+.v4 .plate {
+  position: relative;
+  border: 1.5px solid var(--ink);
+  background: #d9e8ea;
+  box-shadow: 10px 10px 0 var(--forest);
+}
+.v4 .plate::after {
+  /* inner hairline, like an engraved map border */
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border: 1px solid rgb(20 32 27 / 0.35);
+  pointer-events: none;
+}
+.v4 .slip {
+  background: var(--card-paper);
+  border: 1.5px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+/* ---------- Ledger (journey steps, lists) ---------- */
+.v4 .ledger-row {
+  transition:
+    padding-left 0.25s,
+    background-color 0.25s;
+}
+.v4 .ledger-row:hover {
+  padding-left: 0.75rem;
+  background: var(--paper-deep);
+}
+.v4 .ledger-row .ledger-icon {
+  transition:
+    background-color 0.25s,
+    color 0.25s;
+}
+.v4 .ledger-row:hover .ledger-icon {
+  background: var(--vermilion);
+  color: #fff;
+}
+
+.v4 .story-col {
+  transition: background-color 0.3s;
+}
+.v4 .story-col:hover {
+  background: var(--card-paper);
+}
+.v4 .story-num {
+  font-family: var(--serif);
+  font-variation-settings:
+    'opsz' 144,
+    'SOFT' 100;
+  font-style: italic;
+  color: var(--vermilion);
+  transition: transform 0.3s;
+}
+.v4 .story-col:hover .story-num {
+  transform: translateY(-4px);
+}
+
+/* The dark band that holds the agent network. */
+.v4 .band {
+  background: var(--forest);
+  color: var(--paper);
+}
+.v4 .band .panel {
+  background: var(--card-paper);
+  color: var(--ink);
+  border: 1.5px solid var(--ink);
+  box-shadow: 8px 8px 0 var(--ink);
+}
+
+.v4 .footer {
+  background: var(--ink);
+  color: var(--paper);
+}
+.v4 .footer a:hover {
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.v4 :focus-visible {
+  outline: 3px solid var(--vermilion);
+  outline-offset: 3px;
+}
+.v4 .band :focus-visible,
+.v4 .footer :focus-visible,
+.v4 .cta :focus-visible {
+  outline-color: var(--paper);
+}
+.v4 .band .panel :focus-visible {
+  outline-color: var(--vermilion);
+}

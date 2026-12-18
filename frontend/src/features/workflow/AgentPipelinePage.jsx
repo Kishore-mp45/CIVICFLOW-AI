@@ -26,6 +26,8 @@ import { usePageTitle } from '@/hooks/usePageTitle'
 import { cn } from '@/lib/utils'
 import { formatDateTime } from '@/utils/format'
 
+import { AgentNetwork } from '@/components/agents/AgentNetwork'
+
 import { AgentPipelineStepper } from './AgentPipelineStepper'
 
 const PRIORITY_TONES = {
@@ -53,7 +55,7 @@ function formatCode(value) {
 const STEP_ANIMATION_DELAY_MS = 650
 
 export default function AgentPipelinePage() {
-  usePageTitle('5-Agent AI Pipeline')
+  usePageTitle('AI control')
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
   const backPath = location.pathname.startsWith('/admin') ? '/admin' : '/staff'
@@ -228,11 +230,11 @@ export default function AgentPipelinePage() {
           </Link>
           <div className="mt-2 flex flex-wrap items-center gap-2.5">
             <SparklesIcon aria-hidden="true" className="size-6 text-primary" />
-            <h1 className="text-2xl">5-Agent Sequential AI Pipeline</h1>
+            <h1 className="text-2xl">AI control</h1>
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
-            Inspect how each complaint advances step-by-step through Classification, Verification,
-            Prioritization, Department Routing, and Resolution Drafting.
+            Watch LangGraph orchestrate the five agents for each complaint, from intake to the human
+            approval checkpoint. Select a run to inspect every agent's output.
           </p>
         </div>
 
@@ -241,6 +243,37 @@ export default function AgentPipelinePage() {
           Refresh
         </Button>
       </div>
+
+      <section
+        aria-labelledby="agent-network-title"
+        className="rounded-lg border border-border bg-card p-5 shadow-card sm:p-7"
+      >
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <h2 id="agent-network-title" className="text-lg font-semibold">
+            {trace ? `Run for ${trace.complaint_reference}` : 'How a run flows'}
+          </h2>
+          <span className="text-sm text-muted-foreground">
+            {trace
+              ? animatedStep != null
+                ? 'Simulated preview playing'
+                : 'Live status from the saved trace'
+              : 'Demonstration loop. Select a run to see real status.'}
+          </span>
+        </div>
+        <AgentNetwork
+          demo={!trace}
+          trace={
+            trace
+              ? {
+                  stages: trace.stages ?? [],
+                  runStatus: trace.run_status,
+                  complaintStatus: trace.complaint_status,
+                }
+              : null
+          }
+          animatedStep={animatedStep}
+        />
+      </section>
 
       {runsError && runs.length === 0 ? (
         <ErrorState

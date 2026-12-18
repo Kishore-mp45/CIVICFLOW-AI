@@ -1,0 +1,342 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+@import '@fontsource-variable/fraunces/opsz.css';
+@import '@fontsource-variable/fraunces/opsz-italic.css';
+@import '@fontsource-variable/figtree';
+
+/*
+ * CivicFlow AI design tokens (design v2, "civic editorial").
+ * Serif display type (Fraunces) with a humanist sans (Figtree); warm paper, deep forest ink,
+ * one vermilion action colour and a marigold highlight. The original v1 file is kept in
+ * design-v1-backup/.
+ * Every text and control pairing below was checked against WCAG 2.1 AA
+ * (4.5:1 for text, 3:1 for control borders and focus rings).
+ * Light theme only for now; a dark theme needs its own contrast check.
+ */
+
+@theme inline {
+  /* Figtree covers Latin only; the system fonts after it cover the Indian scripts. */
+  --font-sans:
+    'Figtree Variable', system-ui, -apple-system, 'Segoe UI', 'Noto Sans', 'Noto Sans Devanagari',
+    'Noto Sans Tamil', 'Noto Sans Bengali', 'Noto Sans Telugu', Roboto, sans-serif;
+  --font-heading: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
+
+  --color-ink: var(--ink);
+  --color-ink-foreground: var(--ink-foreground);
+  --color-ink-muted: var(--ink-muted);
+  --color-signal: var(--signal);
+  --color-signal-foreground: var(--signal-foreground);
+  --shadow-card: 0 1px 0 rgb(16 38 31 / 0.06), 0 14px 28px -20px rgb(16 38 31 / 0.3);
+  --shadow-lift: 0 2px 0 rgb(16 38 31 / 0.08), 0 26px 48px -24px rgb(16 38 31 / 0.45);
+  /* A hard, printed-paper offset used on the landing page. */
+  --shadow-stamp: 6px 6px 0 var(--ink);
+  --color-sand: var(--sand);
+  --color-marigold: var(--marigold);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-saffron: var(--saffron);
+
+  --color-tone-neutral: var(--tone-neutral);
+  --color-tone-neutral-foreground: var(--tone-neutral-foreground);
+  --color-tone-info: var(--tone-info);
+  --color-tone-info-foreground: var(--tone-info-foreground);
+  --color-tone-progress: var(--tone-progress);
+  --color-tone-progress-foreground: var(--tone-progress-foreground);
+  --color-tone-warning: var(--tone-warning);
+  --color-tone-warning-foreground: var(--tone-warning-foreground);
+  --color-tone-success: var(--tone-success);
+  --color-tone-success-foreground: var(--tone-success-foreground);
+  --color-tone-danger: var(--tone-danger);
+  --color-tone-danger-foreground: var(--tone-danger-foreground);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  /* Squarer than the default, closer to a printed form than a pill-shaped app. */
+  --radius-2xl: 0.875rem;
+  --radius-3xl: 1.25rem;
+}
+
+:root {
+  --radius: 0.5rem;
+
+  /* Surfaces and text */
+  --background: #f6f1e7; /* warm paper */
+  --foreground: #1b1a16; /* near-black, warm */
+  --card: #fffdf8;
+  --card-foreground: #1b1a16;
+  --popover: #fffdf8;
+  --popover-foreground: #1b1a16;
+  --muted: #eee6d6;
+  --muted-foreground: #5a574c; /* 6.4:1 on paper */
+  --sand: #efe6d2;
+
+  /* Action colour: vermilion. White text on it is 5.4:1. */
+  --primary: #c2381a;
+  --primary-foreground: #ffffff;
+  --primary-hover: #a52e14;
+  --secondary: #efe6d2;
+  --secondary-foreground: #2b2410;
+  --accent: #efe6d2;
+  --accent-foreground: #2b2410;
+
+  /* Night surfaces: navigation and hero panels. Deep forest, not black. */
+  --ink: #10261f;
+  --ink-foreground: #f6f1e7;
+  --ink-muted: #b7c4bb; /* 8.9:1 on ink */
+
+  /* Marigold: the highlight on ink. Only as a fill under dark text, or as text on ink. */
+  --signal: #f2b84b;
+  --signal-foreground: #2a1a00;
+  --marigold: #f2b84b;
+  --saffron: #8f4a06;
+
+  --destructive: #b42318;
+  --border: #ddd5c2;
+  --input: #8a8576; /* 3.7:1 against card, 3.3:1 against paper */
+  --ring: #c2381a;
+
+  /* One series colour for single-series charts, with recessive grid and ink labels */
+  --chart-1: #1d6b52;
+  --chart-grid: #e6dfcc;
+
+  /* Status tones: background and text pairs */
+  --tone-neutral: #e8e8e2;
+  --tone-neutral-foreground: #36444a;
+  --tone-info: #dde9fb;
+  --tone-info-foreground: #0a3c7a;
+  --tone-progress: #d2ecea;
+  --tone-progress-foreground: #08474e;
+  --tone-warning: #fdebc4;
+  --tone-warning-foreground: #6b3d00;
+  --tone-success: #d6efdd;
+  --tone-success-foreground: #0f5132;
+  --tone-danger: #fbdcd8;
+  --tone-danger-foreground: #8e1b12;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html {
+    font-size: 16px;
+    color-scheme: light; /* native controls and scrollbars match the light theme */
+    -webkit-tap-highlight-color: rgb(194 56 26 / 0.15);
+  }
+
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  [role='button'] {
+    touch-action: manipulation; /* no double-tap zoom delay on controls */
+  }
+
+  [data-slot='dialog-content'] {
+    overscroll-behavior: contain;
+  }
+
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+    line-height: 1.5;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-heading font-semibold tracking-tight text-balance;
+    font-optical-sizing: auto;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* Page titles, without repeating classes on every page. Unlayered, so it wins over utilities. */
+#main-content h1:not([data-hero]) {
+  font-size: clamp(1.65rem, 1.2rem + 1.6vw, 2.25rem);
+  line-height: 1.15;
+}
+
+/* A faint street grid for night panels. Decorative only. */
+.street-grid {
+  background-image:
+    linear-gradient(rgb(246 241 231 / 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(246 241 231 / 0.05) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+/* Paper texture for the landing page: a very light dot grid, like graph paper. */
+.paper-dots {
+  background-image: radial-gradient(rgb(16 38 31 / 0.11) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+/* Underline that draws itself on hover and focus. */
+.link-draw {
+  background: linear-gradient(currentColor, currentColor) left bottom / 0 2px no-repeat;
+  transition: background-size 0.25s ease;
+}
+.link-draw:hover,
+.link-draw:focus-visible {
+  background-size: 100% 2px;
+}
+
+/* Landing page entrance: elements rise in one after another. */
+.rise {
+  animation: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: calc(var(--i, 0) * 90ms);
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 18px;
+  }
+}
+
+/* The route line in the hero fades in once. */
+.draw-route {
+  animation: fade-route 1.4s 0.5s ease-out both;
+}
+@keyframes fade-route {
+  from {
+    opacity: 0;
+  }
+}
+
+#main-content > * {
+  animation: page-in 0.28s ease-out both;
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+.leaflet-container {
+  border-radius: var(--radius);
+  font-family: var(--font-sans);
+  z-index: 0;
+}
+
+/*
+ * Data tables become a stack of cards on phones, so no column is cut off.
+ * DataTable sets explicit table roles, which keeps the meaning when `display` changes.
+ */
+@media (max-width: 639px) {
+  .stack-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .stack-table :is(table, tbody, tr, td) {
+    display: block;
+    width: 100%;
+  }
+
+  .stack-table tbody tr {
+    border-bottom-width: 1px;
+    padding-block: 0.5rem;
+  }
+
+  .stack-table td {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    padding: 0.35rem 1rem;
+    text-align: right;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .stack-table td::before {
+    content: attr(data-label);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+  }
+}
+
+/* Gentle floating chips and pulsing map pins on the landing page. */
+.float {
+  animation: float 5s ease-in-out infinite;
+  animation-delay: var(--d, 0s);
+}
+@keyframes float {
+  50% {
+    translate: 0 -8px;
+  }
+}
+.pin-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pin-pulse 2.6s ease-out infinite;
+}
+@keyframes pin-pulse {
+  from {
+    scale: 0.5;
+    opacity: 0.6;
+  }
+  to {
+    scale: 2.2;
+    opacity: 0;
+  }
+}
+
+/* The scrolling strip of problem types. The list is repeated, so moving by half loops cleanly. */
+.marquee {
+  animation: marquee 38s linear infinite;
+}
+.marquee:hover {
+  animation-play-state: paused;
+}
+@keyframes marquee {
+  to {
+    translate: -50% 0;
+  }
+}

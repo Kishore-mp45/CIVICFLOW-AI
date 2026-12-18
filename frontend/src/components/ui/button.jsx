@@ -7,8 +7,7 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default:
-          'bg-primary text-primary-foreground shadow-sm hover:bg-primary-hover hover:shadow-md',
+        default: 'bg-primary text-primary-foreground hover:bg-primary-hover',
         outline:
           'border-border bg-card shadow-xs hover:border-input hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50',
         secondary:
@@ -33,6 +32,20 @@ const buttonVariants = cva(
         'icon-lg': 'size-12',
       },
     },
+    compoundVariants: [
+      {
+        // Primary actions get the offset "stamp" shadow and press into the page on hover.
+        variant: 'default',
+        size: ['default', 'lg'],
+        className:
+          'border-primary shadow-[3px_3px_0_var(--foreground)] hover:translate-x-px hover:translate-y-px hover:border-primary-hover hover:shadow-[2px_2px_0_var(--foreground)]',
+      },
+      {
+        variant: 'outline',
+        className:
+          'border-foreground/60 hover:border-foreground hover:bg-foreground hover:text-background',
+      },
+    ],
     defaultVariants: {
       variant: 'default',
       size: 'default',

@@ -5,7 +5,8 @@ import { homePathFor } from '@/auth/roles'
 import { useAuth } from '@/auth/useAuth'
 import { LoadingState } from '@/components/common/states'
 
-const LandingPage = lazy(() => import('@/features/landing/LandingPage'))
+// Design v4. To go back to v3, import '@/features/landing/LandingPage' here instead.
+const LandingPage = lazy(() => import('@/features/landing/LandingPageV4'))
 
 /** The start page: signed-in users go to their portal, everyone else sees the landing page. */
 export function RootRedirect() {

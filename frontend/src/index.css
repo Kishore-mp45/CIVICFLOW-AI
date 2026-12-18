@@ -1,28 +1,44 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
-@import '@fontsource-variable/bricolage-grotesque';
+@import '@fontsource-variable/figtree';
+@import '@fontsource-variable/fraunces/full.css';
+@import '@fontsource-variable/fraunces/full-italic.css';
 
 /*
- * CivicFlow AI design tokens.
- * Every text and control pairing below was checked against WCAG 2.1 AA
- * (4.5:1 for text, 3:1 for control borders and focus rings).
- * Light theme only for now; a dark theme needs its own contrast check.
+ * Light theme only: `dark:` styles apply only inside an explicit .dark class, never because the
+ * visitor's system is set to dark mode (which used to turn outline buttons grey).
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * CivicFlow AI design tokens (design v4, "The Civic Gazette").
+ * Fraunces (serif) for headings, Figtree for text; warm newsprint paper, ink green panels and
+ * one vermilion accent for actions. Corners are nearly square, borders are fine ink rules.
+ * The v3 file is kept in design-v3-backup/, v2 in design-v2-backup/, v1 in design-v1-backup/.
+ * Text and control pairings target WCAG 2.1 AA (4.5:1 text, 3:1 control borders and rings).
+ * Light theme only.
  */
 
 @theme inline {
+  /* Figtree covers Latin only; the system fonts after it cover the Indian scripts. */
   --font-sans:
-    system-ui, -apple-system, 'Segoe UI', 'Noto Sans', 'Noto Sans Devanagari', 'Noto Sans Tamil',
-    'Noto Sans Bengali', 'Noto Sans Telugu', Roboto, sans-serif;
-  --font-heading: 'Bricolage Grotesque Variable', var(--font-sans);
+    'Figtree Variable', system-ui, -apple-system, 'Segoe UI', 'Noto Sans', 'Noto Sans Devanagari',
+    'Noto Sans Tamil', 'Noto Sans Bengali', 'Noto Sans Telugu', Roboto, sans-serif;
+  --font-heading:
+    'Fraunces Variable', 'Iowan Old Style', Georgia, 'Noto Serif', 'Noto Serif Devanagari',
+    'Noto Serif Tamil', 'Noto Serif Bengali', 'Noto Serif Telugu', serif;
 
   --color-ink: var(--ink);
   --color-ink-foreground: var(--ink-foreground);
   --color-ink-muted: var(--ink-muted);
   --color-signal: var(--signal);
   --color-signal-foreground: var(--signal-foreground);
-  --shadow-card: 0 1px 2px rgb(11 42 51 / 0.05), 0 10px 28px -18px rgb(11 42 51 / 0.28);
-  --shadow-lift: 0 2px 4px rgb(11 42 51 / 0.06), 0 22px 44px -22px rgb(11 42 51 / 0.38);
+  --shadow-card: 0 1px 0 rgb(20 32 27 / 0.08), 0 14px 28px -24px rgb(20 32 27 / 0.45);
+  --shadow-lift: 4px 4px 0 rgb(20 32 27 / 0.9);
+  --shadow-stamp: var(--shadow-lift);
+  --color-sand: var(--sand);
+  --color-marigold: var(--marigold);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -62,62 +78,65 @@
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: 0.375rem;
+  --radius-3xl: 0.5rem;
 }
 
 :root {
-  --radius: 0.75rem;
+  --radius: 0.25rem;
 
-  /* Surfaces and text */
-  --background: #f5f4ef; /* warm paper */
-  --foreground: #12242c; /* ink */
-  --card: #ffffff;
-  --card-foreground: #12242c;
-  --popover: #ffffff;
-  --popover-foreground: #12242c;
-  --muted: #ecebe4;
-  --muted-foreground: #4b5b62;
+  /* Surfaces and text: newsprint paper and ink */
+  --background: #f3ecdf;
+  --foreground: #14201b;
+  --card: #faf6ec;
+  --card-foreground: #14201b;
+  --popover: #faf6ec;
+  --popover-foreground: #14201b;
+  --muted: #e9e0cf;
+  --muted-foreground: #5a574c; /* 6.1:1 on background, 5.5:1 on muted */
+  --sand: #e9e0cf;
 
-  /* Brand: deep civic teal */
-  --primary: #0b5d66;
+  /* Action colour: vermilion. White text on it is 6:1. */
+  --primary: #b23a18;
   --primary-foreground: #ffffff;
-  --primary-hover: #08474e;
-  --secondary: #dbeeec;
-  --secondary-foreground: #083f45;
-  --accent: #dbeeec;
-  --accent-foreground: #083f45;
+  --primary-hover: #8f2d11;
+  --secondary: #e9e0cf;
+  --secondary-foreground: #1f3d33;
+  --accent: #e9e0cf;
+  --accent-foreground: #1f3d33;
 
-  /* Night surfaces: navigation and hero panels */
-  --ink: #0a2730;
-  --ink-foreground: #f4f7f6;
-  --ink-muted: #a9c2c5; /* 7.5:1 on ink */
+  /* Navigation panel: ink green with paper text. */
+  --ink: #1f3d33;
+  --ink-foreground: #f3ecdf; /* 10:1 on ink */
+  --ink-muted: #d3ccba; /* 7:1 on ink */
 
-  /* Signal amber: wayfinding accent. Only as a fill under ink text, or on ink. */
-  --signal: #f6b23c;
-  --signal-foreground: #2a1a00;
-  --saffron: #8f4a06;
+  /* Intelligence accent: forest green. */
+  --signal: #1f3d33;
+  --signal-foreground: #f3ecdf;
+  --marigold: #1f3d33;
+  --saffron: #8a5a06;
 
-  --destructive: #b42318;
-  --border: #d8d7ce;
-  --input: #7b8a8f; /* 3:1 against white and paper */
-  --ring: #0b5d66;
+  --destructive: #9b1c1c;
+  --border: #d6cdb9;
+  --input: #7a7566; /* 4.4:1 against card */
+  --ring: #b23a18;
 
-  /* One series colour for single-series charts, with recessive grid and ink labels */
-  --chart-1: #0f7c86;
-  --chart-grid: #e2e1d9;
+  --chart-1: #1f3d33;
+  --chart-grid: #ddd4c1;
 
   /* Status tones: background and text pairs */
-  --tone-neutral: #e8e8e2;
-  --tone-neutral-foreground: #36444a;
-  --tone-info: #dde9fb;
-  --tone-info-foreground: #0a3c7a;
-  --tone-progress: #d2ecea;
-  --tone-progress-foreground: #08474e;
-  --tone-warning: #fdebc4;
-  --tone-warning-foreground: #6b3d00;
-  --tone-success: #d6efdd;
-  --tone-success-foreground: #0f5132;
-  --tone-danger: #fbdcd8;
-  --tone-danger-foreground: #8e1b12;
+  --tone-neutral: #ebe4d4;
+  --tone-neutral-foreground: #3d3d36;
+  --tone-info: #dde7ea;
+  --tone-info-foreground: #1b4150;
+  --tone-progress: #dbe9e0;
+  --tone-progress-foreground: #1b4a37;
+  --tone-warning: #f5e5bd;
+  --tone-warning-foreground: #6b4300;
+  --tone-success: #d9ead8;
+  --tone-success-foreground: #1d5a2c;
+  --tone-danger: #f5d9d0;
+  --tone-danger-foreground: #8a2512;
 }
 
 @layer base {
@@ -128,7 +147,7 @@
   html {
     font-size: 16px;
     color-scheme: light; /* native controls and scrollbars match the light theme */
-    -webkit-tap-highlight-color: rgb(11 93 102 / 0.15);
+    -webkit-tap-highlight-color: rgb(178 58 24 / 0.15);
   }
 
   a,
@@ -152,7 +171,12 @@
   h1,
   h2,
   h3 {
-    @apply font-heading font-semibold tracking-tight text-balance;
+    @apply font-heading font-medium tracking-tight text-balance;
+  }
+
+  ::selection {
+    background: #1f3d33;
+    color: #f3ecdf;
   }
 
   :focus-visible {
@@ -178,12 +202,50 @@
   line-height: 1.15;
 }
 
-/* A faint street grid for night panels. Decorative only. */
+/* A faint street grid for panels. Decorative only. */
 .street-grid {
   background-image:
-    linear-gradient(rgb(255 255 255 / 0.055) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(255 255 255 / 0.055) 1px, transparent 1px);
-  background-size: 44px 44px;
+    linear-gradient(rgb(243 236 223 / 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(243 236 223 / 0.07) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+/* Paper texture for the landing page: a very light dot grid, like graph paper. */
+.paper-dots {
+  background-image: radial-gradient(rgb(20 32 27 / 0.1) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+/* Underline that draws itself on hover and focus. */
+.link-draw {
+  background: linear-gradient(currentColor, currentColor) left bottom / 0 2px no-repeat;
+  transition: background-size 0.25s ease;
+}
+.link-draw:hover,
+.link-draw:focus-visible {
+  background-size: 100% 2px;
+}
+
+/* Landing page entrance: elements rise in one after another. */
+.rise {
+  animation: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: calc(var(--i, 0) * 90ms);
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 18px;
+  }
+}
+
+/* The route line in the hero fades in once. */
+.draw-route {
+  animation: fade-route 1.4s 0.5s ease-out both;
+}
+@keyframes fade-route {
+  from {
+    opacity: 0;
+  }
 }
 
 #main-content > * {
@@ -246,4 +308,153 @@
     text-transform: uppercase;
     color: var(--muted-foreground);
   }
+}
+
+/* Gentle floating chips and pulsing map pins on the landing page. */
+.float {
+  animation: float 5s ease-in-out infinite;
+  animation-delay: var(--d, 0s);
+}
+@keyframes float {
+  50% {
+    translate: 0 -8px;
+  }
+}
+.pin-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pin-pulse 2.6s ease-out infinite;
+}
+@keyframes pin-pulse {
+  from {
+    scale: 0.5;
+    opacity: 0.6;
+  }
+  to {
+    scale: 2.2;
+    opacity: 0;
+  }
+}
+
+/* The scrolling strip of problem types. The list is repeated, so moving by half loops cleanly. */
+.marquee {
+  animation: marquee 38s linear infinite;
+}
+.marquee:hover {
+  animation-play-state: paused;
+}
+@keyframes marquee {
+  to {
+    translate: -50% 0;
+  }
+}
+
+/* ---------- Smart city animations (components/city, components/agents) ---------- */
+
+/* Grievance routes: dashes flowing along the road. */
+.cf-flow {
+  animation: cf-flow 1.1s linear infinite;
+}
+@keyframes cf-flow {
+  to {
+    stroke-dashoffset: -22;
+  }
+}
+
+/* Soft pulse rings on markers, badges and active agents. */
+.cf-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cf-pulse 2.2s ease-out infinite;
+}
+@keyframes cf-pulse {
+  from {
+    scale: 0.6;
+    opacity: 0.55;
+  }
+  to {
+    scale: 1.5;
+    opacity: 0;
+  }
+}
+
+/* Waiting markers bob gently in place. */
+.cf-bob {
+  animation: cf-bob 2.8s ease-in-out infinite;
+}
+@keyframes cf-bob {
+  50% {
+    translate: 0 -3px;
+  }
+}
+
+/* Floating notifications and hero chips. */
+.cf-float {
+  animation: cf-bob 4s ease-in-out infinite;
+}
+
+/* The AI centre's halo and beacon. */
+.cf-halo {
+  animation: cf-flow 2.4s linear infinite;
+}
+.cf-blink {
+  animation: cf-blink 1.8s ease-in-out infinite;
+}
+@keyframes cf-blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+/* The working ring around an active agent. */
+.cf-spin {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cf-spin 2.4s linear infinite;
+}
+@keyframes cf-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+/* Light on the lake. */
+.cf-ripple {
+  animation: cf-ripple 5s ease-in-out infinite;
+}
+@keyframes cf-ripple {
+  0%,
+  100% {
+    opacity: 0;
+    translate: -6px 0;
+  }
+  50% {
+    opacity: 0.75;
+    translate: 6px 0;
+  }
+}
+
+/* Rings broadcast from the AI tower's antenna. */
+.cf-broadcast {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cf-broadcast 3.3s ease-out infinite;
+}
+@keyframes cf-broadcast {
+  from {
+    opacity: 0.8;
+    scale: 1;
+  }
+  to {
+    opacity: 0;
+    scale: 5;
+  }
+}
+
+/* Keyboard focus on SVG buildings and markers: a glow instead of a box outline. */
+svg [role='button']:focus {
+  outline: none;
+}
+svg [role='button']:focus-visible > :is(g, circle) {
+  filter: drop-shadow(0 0 4px var(--ring));
 }

@@ -1,41 +1,39 @@
+import { Suspense, lazy } from 'react'
 import { Outlet } from 'react-router-dom'
 
 import { Brand } from './Brand'
 import { SkipLink } from './SkipLink'
 
-const STOPS = ['You report it', 'It is checked and prioritised', 'A department fixes it']
+const SideCity = lazy(() => import('./SideCity'))
 
-/** Frame for sign in, registration and similar pages: a story panel beside the form. */
+/** Frame for sign in, registration and similar pages: the city plate beside the form. */
 export function PublicLayout() {
   return (
-    <div className="grid min-h-svh lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+    <div className="grid min-h-svh lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">
       <SkipLink />
-      <header className="street-grid flex flex-col justify-between gap-10 bg-ink px-5 py-3 text-ink-foreground lg:px-12 lg:py-10">
+      <header className="relative flex flex-col justify-between gap-6 overflow-hidden border-b border-foreground/20 bg-muted px-5 py-3 lg:border-r lg:border-b-0 lg:px-12 lg:py-10">
         <Brand />
         <div className="hidden lg:block">
-          <p className="font-heading text-4xl leading-tight font-semibold text-balance">
-            Every complaint has a route to a fix.
+          <p className="text-xs font-bold tracking-[0.16em] text-primary uppercase">
+            Municipal grievance management
           </p>
-          <ol className="mt-8 flex flex-col">
-            {STOPS.map((stop, index) => (
-              <li key={stop} className="relative flex gap-4 pb-6 last:pb-0">
-                {index < STOPS.length - 1 ? (
-                  <span
-                    aria-hidden="true"
-                    className="absolute top-5 left-[7px] h-full w-0.5 bg-white/20"
-                  />
-                ) : null}
-                <span
-                  aria-hidden="true"
-                  className="relative mt-1 size-4 shrink-0 rounded-full border-4 border-signal bg-ink"
-                />
-                <span className="text-ink-muted">{stop}</span>
-              </li>
-            ))}
-          </ol>
+          <p className="mt-4 max-w-lg font-heading text-5xl leading-[1.02] font-medium tracking-[-0.03em] text-balance">
+            Every grievance has a <em className="text-primary">route to a fix.</em>
+          </p>
+          <p className="mt-4 max-w-md text-muted-foreground">
+            Reported by a citizen, understood by AI, checked by people, fixed by a department.
+          </p>
+          <div
+            aria-hidden="true"
+            className="relative mt-8 max-w-xl overflow-hidden border-[1.5px] border-foreground bg-[#d9e8ea] shadow-[8px_8px_0_var(--ink)]"
+          >
+            <Suspense fallback={null}>
+              <SideCity />
+            </Suspense>
+          </div>
         </div>
-        <p className="hidden text-sm text-ink-muted lg:block">
-          CivicFlow AI turns complaints into trackable municipal work.
+        <p className="hidden text-xs font-bold tracking-[0.16em] text-muted-foreground uppercase lg:block">
+          Plate I. Illustration. Your portal shows the live city.
         </p>
       </header>
       <main
