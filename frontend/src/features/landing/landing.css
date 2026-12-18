@@ -1,0 +1,1836 @@
+@import '@fontsource-variable/newsreader/wght.css';
+@import '@fontsource-variable/newsreader/wght-italic.css';
+
+/*
+ * Georgia resized to Newsreader's width and line metrics. It shows until Newsreader has loaded,
+ * so the headings do not reflow (a layout shift) when the font arrives. Measured in Edge:
+ * Newsreader at weight 450 is 96.2% of Georgia's width; ascent 0.74em, descent 0.27em
+ * (divided by the size adjustment below, because the overrides are scaled by it).
+ */
+@font-face {
+  font-family: 'Newsreader Fallback';
+  src: local('Georgia');
+  size-adjust: 96.2%;
+  ascent-override: 76.9%;
+  descent-override: 28.1%;
+  line-gap-override: 0%;
+}
+
+/*
+ * Landing page theme.
+ *
+ * Everything here is scoped to `.cf-landing`, so the sign-in pages and the four portals, which
+ * keep the design in index.css, are not affected. Tokens and keyframes are prefixed `cf-`.
+ *
+ * This file is not in a cascade layer, so it beats Tailwind's layered utilities and base styles.
+ * To avoid fighting them, it only sets fonts, colours and its own `cf-*` classes, never the size
+ * of plain elements.
+ *
+ * Colour pairs were checked against WCAG 2.1 AA: text 4.5:1, meaningful graphics 3:1.
+ *   navy on ivory 15.7 | muted on ivory 5.2 (on ivory-2 4.8) | teal-deep on ivory 7.4
+ *   blue on ivory 6.3 | on-dark on navy 15.7 | on-dark-muted on navy 8.2
+ *   teal-light on navy 7.3 | blue-light on navy 7.6 | line on ivory 3.7 (on ivory-2 3.4)
+ *   line-on-dark on navy 4.2
+ * The hairline colour is decorative only and is never used to carry meaning.
+ *
+ * Motion rule: the base style of every element is its FINISHED state. Animations only describe
+ * how to arrive there (`from` keyframes), so reduced motion, an old browser or a failed script
+ * still shows complete content.
+ */
+
+.cf-landing {
+  /* Surfaces and text */
+  --cf-ivory: #faf8f2;
+  --cf-ivory-2: #f1eee5;
+  --cf-navy: #0b1f33;
+  --cf-navy-2: #102a43;
+  --cf-ink: #0b1f33;
+  --cf-ink-muted: #5a6b78;
+
+  /* Accents */
+  --cf-teal: #2f6f73;
+  --cf-teal-deep: #1f5a5f;
+  --cf-teal-light: #6fb8b4;
+  --cf-blue: #1d4ed8;
+  --cf-blue-light: #7fb0ff;
+
+  /* Lines */
+  --cf-hairline: #c9c5b8;
+  --cf-line: #718392;
+  --cf-line-on-dark: #6b8296;
+
+  /* On dark sections */
+  --cf-on-dark: #faf8f2;
+  --cf-on-dark-muted: #a8b8c6;
+
+  /* Type */
+  --cf-serif:
+    'Newsreader Variable', 'Newsreader Fallback', 'Iowan Old Style', 'Palatino Linotype', Georgia,
+    serif;
+  --cf-sans:
+    system-ui, -apple-system, 'Segoe UI', 'Noto Sans', 'Noto Sans Devanagari', 'Noto Sans Tamil',
+    'Noto Sans Bengali', 'Noto Sans Telugu', Roboto, sans-serif;
+
+  /* Layout */
+  --cf-gutter: clamp(1rem, 4vw, 1.5rem);
+  --cf-section-y: clamp(4rem, 8vw, 8rem);
+
+  /* Motion */
+  --cf-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --cf-dur-1: 160ms;
+  --cf-dur-2: 320ms;
+  --cf-dur-3: 640ms;
+  --cf-dur-4: 1200ms;
+  --cf-progress: 1; /* set by useScrollProgress; 1 is the finished state */
+
+  /* The shadcn tokens used by Button and friends, remapped for this page only */
+  --background: var(--cf-ivory);
+  --foreground: var(--cf-ink);
+  --card: #ffffff;
+  --card-foreground: var(--cf-ink);
+  --muted: var(--cf-ivory-2);
+  --muted-foreground: var(--cf-ink-muted);
+  --primary: var(--cf-navy);
+  --primary-foreground: var(--cf-ivory);
+  --primary-hover: #16324d;
+  --secondary: var(--cf-ivory-2);
+  --secondary-foreground: var(--cf-ink);
+  --accent: var(--cf-ivory-2);
+  --accent-foreground: var(--cf-ink);
+  --border: #b9b5a8;
+  --input: var(--cf-line);
+  --ring: var(--cf-blue);
+
+  /*
+   * The portal "night" and amber tokens, used by the older landing sections until Phase 4
+   * replaces them, so they match this palette instead of the portals' teal and amber.
+   */
+  --ink: var(--cf-navy);
+  --ink-foreground: var(--cf-on-dark);
+  --ink-muted: var(--cf-on-dark-muted);
+  --signal: var(--cf-teal-light);
+  --signal-foreground: var(--cf-navy);
+
+  position: relative;
+  background: var(--cf-ivory);
+  color: var(--cf-ink);
+  font-family: var(--cf-sans);
+}
+
+/* Anchored sections stop below the sticky header. */
+.cf-landing [id] {
+  scroll-margin-top: 5rem;
+}
+
+/* Dark sections: the AI intelligence panels */
+.cf-landing .cf-dark {
+  --background: var(--cf-navy);
+  --foreground: var(--cf-on-dark);
+  --card: var(--cf-navy-2);
+  --card-foreground: var(--cf-on-dark);
+  --muted: var(--cf-navy-2);
+  --muted-foreground: var(--cf-on-dark-muted);
+  --primary: var(--cf-ivory);
+  --primary-foreground: var(--cf-navy);
+  --primary-hover: #ffffff;
+  --secondary: var(--cf-navy-2);
+  --secondary-foreground: var(--cf-on-dark);
+  --accent: var(--cf-navy-2);
+  --accent-foreground: var(--cf-on-dark);
+  --border: rgb(255 255 255 / 0.22);
+  --input: var(--cf-line-on-dark);
+  --ring: var(--cf-blue-light);
+
+  background: var(--cf-navy);
+  color: var(--cf-on-dark);
+}
+
+/* ---------- Layout ---------- */
+
+.cf-landing .cf-container {
+  width: 100%;
+  max-width: 72rem;
+  margin-inline: auto;
+  padding-inline: var(--cf-gutter);
+}
+
+.cf-landing .cf-section {
+  padding-block: var(--cf-section-y);
+}
+
+.cf-landing .cf-section--alt {
+  background: var(--cf-ivory-2);
+}
+
+/* A soft change between a light and a dark section. Decorative: mark it aria-hidden. */
+.cf-landing .cf-seam {
+  height: clamp(3rem, 8vw, 6rem);
+}
+.cf-landing .cf-seam--to-dark {
+  background: linear-gradient(to bottom, var(--cf-ivory), var(--cf-navy));
+}
+.cf-landing .cf-seam--to-light {
+  background: linear-gradient(to bottom, var(--cf-navy), var(--cf-ivory));
+}
+
+/* ---------- Type ---------- */
+
+.cf-landing :is(h1, h2, h3) {
+  font-family: var(--cf-serif);
+}
+
+.cf-landing .cf-display {
+  font-family: var(--cf-serif);
+  font-weight: 450;
+  letter-spacing: -0.02em;
+  line-height: 1.06;
+  text-wrap: balance;
+}
+
+.cf-landing .cf-h1 {
+  font-size: clamp(2.25rem, 1.3rem + 4vw, 4.25rem);
+}
+
+.cf-landing .cf-h2 {
+  font-family: var(--cf-serif);
+  font-size: clamp(1.75rem, 1.2rem + 2.2vw, 2.75rem);
+  font-weight: 450;
+  letter-spacing: -0.015em;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+
+.cf-landing .cf-h3 {
+  font-family: var(--cf-serif);
+  font-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.5rem);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.cf-landing .cf-lead {
+  max-width: 62ch;
+  font-size: 1.125rem;
+  line-height: 1.65;
+  color: var(--cf-ink-muted);
+}
+.cf-landing .cf-dark .cf-lead {
+  color: var(--cf-on-dark-muted);
+}
+
+/* The quieter phrase inside a headline, as in "...handled only by U.S. persons" */
+.cf-landing .cf-muted {
+  color: var(--cf-ink-muted);
+}
+.cf-landing .cf-dark .cf-muted {
+  color: var(--cf-on-dark-muted);
+}
+
+.cf-landing .cf-eyebrow {
+  font-family: var(--cf-sans);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--cf-teal-deep);
+}
+.cf-landing .cf-dark .cf-eyebrow {
+  color: var(--cf-teal-light);
+}
+
+.cf-landing .cf-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+.cf-landing .cf-heading--center {
+  align-items: center;
+  text-align: center;
+}
+
+/* A headline line that rises out of a mask. The inner span moves; the line itself stays put. */
+.cf-landing .cf-line {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.12em;
+  margin-bottom: -0.12em;
+}
+.cf-landing .cf-line > span {
+  display: block;
+}
+
+/* ---------- Animation keyframes: they only describe the way in ---------- */
+
+@keyframes cf-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes cf-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes cf-scale {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@keyframes cf-line-up {
+  from {
+    transform: translateY(105%);
+  }
+}
+@keyframes cf-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes cf-wipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+@keyframes cf-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes cf-ring {
+  from {
+    opacity: 0.55;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.8);
+  }
+}
+
+/*
+ * Entrance classes. Set the delay and length on the element with `--cf-s` and `--cf-d`.
+ * Inside a timeline root (useTimeline) they are played, paused and scrubbed together.
+ */
+.cf-landing .cf-in-fade {
+  animation: cf-fade var(--cf-d, 640ms) var(--cf-ease) var(--cf-s, 0ms) both;
+}
+.cf-landing .cf-in-rise {
+  animation: cf-rise var(--cf-d, 640ms) var(--cf-ease) var(--cf-s, 0ms) both;
+}
+.cf-landing .cf-in-scale {
+  animation: cf-scale var(--cf-d, 640ms) var(--cf-ease) var(--cf-s, 0ms) both;
+}
+.cf-landing .cf-in-line-up {
+  animation: cf-line-up var(--cf-d, 800ms) var(--cf-ease) var(--cf-s, 0ms) both;
+}
+.cf-landing .cf-in-draw {
+  stroke-dasharray: 1;
+  animation: cf-draw var(--cf-d, 900ms) var(--cf-ease) var(--cf-s, 0ms) both;
+}
+.cf-landing .cf-in-wipe {
+  animation: cf-wipe var(--cf-d, 900ms) var(--cf-ease) var(--cf-s, 0ms) both;
+}
+.cf-landing .cf-in-fill {
+  transform-origin: left center;
+  animation: cf-fill var(--cf-d, 800ms) var(--cf-ease) var(--cf-s, 0ms) both;
+}
+
+/* A slow ring that repeats. Mark the element `data-cf-ambient` so the timeline ignores it. */
+.cf-landing .cf-ambient-ring {
+  animation: cf-ring 2.8s ease-out infinite;
+}
+
+/* Scroll reveal (see Reveal.jsx). Transform and opacity only, so nothing shifts. */
+.cf-landing [data-cf-reveal] {
+  transition:
+    opacity var(--cf-dur-3) var(--cf-ease) var(--cf-delay, 0ms),
+    transform var(--cf-dur-3) var(--cf-ease) var(--cf-delay, 0ms);
+}
+.cf-landing [data-cf-reveal='pending'] {
+  opacity: 0;
+  transform: translateY(14px);
+}
+
+/* The page-in fade in index.css would double up with the entrance effects here. */
+.cf-landing #main-content > * {
+  animation: none;
+}
+
+/* ---------- Small parts ---------- */
+
+.cf-landing .cf-concept {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.7rem;
+  border: 1px dashed currentColor;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  color: var(--cf-teal-deep);
+}
+.cf-landing .cf-dark .cf-concept {
+  color: var(--cf-teal-light);
+}
+
+.cf-landing .cf-review {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--cf-teal-deep);
+}
+.cf-landing .cf-dark .cf-review {
+  color: var(--cf-teal-light);
+}
+
+/* Assessment panel: a labelled list of checks. State is always written out, never colour alone. */
+.cf-landing .cf-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--card);
+  color: var(--card-foreground);
+}
+.cf-landing .cf-panel__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.cf-landing .cf-panel__title {
+  font-size: 1.0625rem;
+  font-weight: 500;
+}
+.cf-landing .cf-panel__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.cf-landing .cf-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.2rem 0.75rem;
+  font-size: 0.9375rem;
+}
+.cf-landing .cf-row__icon {
+  display: inline-flex;
+  color: var(--cf-teal-deep);
+}
+.cf-landing .cf-row[data-state='attention'] .cf-row__icon {
+  color: #8a4b00;
+}
+.cf-landing .cf-row[data-state='pending'] .cf-row__icon {
+  color: var(--cf-ink-muted);
+}
+.cf-landing .cf-dark .cf-row__icon {
+  color: var(--cf-teal-light);
+}
+.cf-landing .cf-dark .cf-row[data-state='attention'] .cf-row__icon {
+  color: #f0b86b;
+}
+.cf-landing .cf-dark .cf-row[data-state='pending'] .cf-row__icon {
+  color: var(--cf-on-dark-muted);
+}
+.cf-landing .cf-row__value {
+  font-weight: 600;
+}
+.cf-landing .cf-row__meter {
+  grid-column: 2 / -1;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--border);
+}
+.cf-landing .cf-row__meter > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--cf-teal);
+  transform: scaleX(var(--cf-fill, 0));
+  transform-origin: left center;
+}
+.cf-landing .cf-dark .cf-row__meter > span {
+  background: var(--cf-teal-light);
+}
+.cf-landing .cf-panel__foot {
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+}
+
+/* A line that draws itself (see ConnectorPath.jsx) */
+.cf-landing .cf-connector {
+  fill: none;
+  stroke: var(--cf-line);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.cf-landing .cf-dark .cf-connector {
+  stroke: var(--cf-teal-light);
+}
+
+/* ---------- Film controls (see FilmControls.jsx) ---------- */
+
+.cf-landing .cf-film-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.5rem;
+  color: var(--cf-ink);
+}
+
+.cf-landing .cf-film-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition:
+    background-color var(--cf-dur-1) var(--cf-ease),
+    transform var(--cf-dur-1) var(--cf-ease);
+}
+.cf-landing .cf-film-btn:hover {
+  background: rgb(11 31 51 / 0.08);
+}
+.cf-landing .cf-film-btn:active {
+  transform: scale(0.94);
+}
+.cf-landing .cf-film-btn--primary {
+  background: var(--cf-navy);
+  color: var(--cf-ivory);
+}
+.cf-landing .cf-film-btn--primary:hover {
+  background: #16324d;
+}
+
+.cf-landing .cf-film-time {
+  flex: none;
+  min-width: 5.5ch;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--cf-ink-muted);
+}
+
+/* The scrubber is a native range input. The filled part is drawn from --cf-scrub. */
+.cf-landing .cf-scrubber {
+  --cf-scrub: 0%;
+  --cf-track: var(--cf-line);
+  flex: 1;
+  min-width: 0;
+  height: 2.75rem;
+  margin: 0;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+  touch-action: pan-y; /* a vertical swipe over the bar still scrolls the page */
+}
+.cf-landing .cf-scrubber::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--cf-blue) var(--cf-scrub),
+    var(--cf-track) var(--cf-scrub)
+  );
+}
+.cf-landing .cf-scrubber::-webkit-slider-thumb {
+  width: 1rem;
+  height: 1rem;
+  margin-top: -6px;
+  appearance: none;
+  border: 2px solid var(--cf-ivory);
+  border-radius: 50%;
+  background: var(--cf-blue);
+  box-shadow: 0 0 0 1px var(--cf-blue);
+}
+.cf-landing .cf-scrubber::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--cf-track);
+}
+.cf-landing .cf-scrubber::-moz-range-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--cf-blue);
+}
+.cf-landing .cf-scrubber::-moz-range-thumb {
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 2px solid var(--cf-ivory);
+  border-radius: 50%;
+  background: var(--cf-blue);
+  box-shadow: 0 0 0 1px var(--cf-blue);
+}
+
+.cf-landing .cf-dark .cf-film-controls {
+  color: var(--cf-on-dark);
+}
+.cf-landing .cf-dark .cf-film-btn:hover {
+  background: rgb(255 255 255 / 0.12);
+}
+.cf-landing .cf-dark .cf-film-btn--primary {
+  background: var(--cf-ivory);
+  color: var(--cf-navy);
+}
+.cf-landing .cf-dark .cf-film-time {
+  color: var(--cf-on-dark-muted);
+}
+.cf-landing .cf-dark .cf-scrubber {
+  --cf-track: var(--cf-line-on-dark);
+}
+.cf-landing .cf-dark .cf-scrubber::-webkit-slider-runnable-track {
+  background: linear-gradient(
+    to right,
+    var(--cf-blue-light) var(--cf-scrub),
+    var(--cf-track) var(--cf-scrub)
+  );
+}
+.cf-landing .cf-dark .cf-scrubber::-moz-range-progress {
+  background: var(--cf-blue-light);
+}
+.cf-landing .cf-dark .cf-scrubber::-webkit-slider-thumb,
+.cf-landing .cf-dark .cf-scrubber::-moz-range-thumb {
+  border-color: var(--cf-navy);
+  background: var(--cf-blue-light);
+}
+
+/* ---------- Header (see LandingHeader.jsx) ---------- */
+
+.cf-landing .cf-sentinel {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.cf-landing .cf-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  border-bottom: 1px solid transparent;
+  background: var(--background);
+  color: var(--foreground);
+  transition:
+    background-color var(--cf-dur-2) var(--cf-ease),
+    border-color var(--cf-dur-2) var(--cf-ease);
+}
+.cf-landing .cf-header[data-scrolled='true'] {
+  border-bottom-color: rgb(255 255 255 / 0.1);
+}
+
+.cf-landing .cf-header__inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-block: 0.5rem;
+}
+
+.cf-landing .cf-header__nav {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.cf-landing .cf-nav-link {
+  position: relative;
+  display: none;
+  align-items: center;
+  min-height: 2.75rem;
+  padding-inline: 0.75rem;
+  border-radius: 0.5rem;
+  color: var(--muted-foreground);
+  transition: color var(--cf-dur-1) var(--cf-ease);
+}
+.cf-landing .cf-nav-link::after {
+  content: '';
+  position: absolute;
+  right: 0.75rem;
+  bottom: 0.6rem;
+  left: 0.75rem;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform var(--cf-dur-2) var(--cf-ease);
+}
+.cf-landing .cf-nav-link:hover {
+  color: var(--foreground);
+}
+.cf-landing .cf-nav-link:hover::after {
+  transform: scaleX(1);
+}
+@media (min-width: 768px) {
+  .cf-landing .cf-nav-link {
+    display: inline-flex;
+  }
+}
+/*
+ * On narrow phones the brand and two buttons need two rows, which makes the sticky header twice
+ * as tall. "Create account" is left out there; it is still on the sign-in page and in the
+ * closing section ("Get started").
+ */
+@media (max-width: 429px) {
+  .cf-landing .cf-header__join {
+    display: none;
+  }
+}
+
+/* ---------- Hero (see HeroFilm.jsx) ---------- */
+
+.cf-landing .cf-hero {
+  padding-block: clamp(2.5rem, 6vw, 5rem) clamp(2.5rem, 6vw, 4.5rem);
+}
+
+.cf-landing .cf-hero__inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+  text-align: center;
+}
+
+.cf-landing .cf-hero__title {
+  max-width: 14em;
+}
+.cf-landing .cf-hero__title .cf-line > span {
+  text-wrap: balance;
+}
+
+.cf-landing .cf-hero__lead {
+  max-width: 44ch;
+  font-size: clamp(1.0625rem, 1rem + 0.4vw, 1.25rem);
+}
+
+.cf-landing .cf-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 0.25rem;
+}
+
+.cf-landing .cf-film {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: 100%;
+  max-width: 64rem;
+  margin: clamp(1.75rem, 5vw, 3rem) 0 0;
+}
+
+.cf-landing .cf-film__stage {
+  position: relative;
+}
+
+.cf-landing .cf-film__frame {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border: 1px solid var(--cf-hairline);
+  border-radius: 1.25rem;
+  background: linear-gradient(to bottom, var(--cf-ivory) 0%, var(--cf-ivory) 55%, #e8e5db 100%);
+}
+
+.cf-landing .cf-film__svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.cf-landing .cf-film__badge {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 1;
+  background: var(--cf-ivory);
+}
+
+/* Below the frame on small screens; over its top-right corner on wide ones. */
+.cf-landing .cf-film__panel {
+  margin-top: 1rem;
+  text-align: left;
+}
+.cf-landing .cf-film__panel .cf-panel {
+  box-shadow: 0 18px 40px -22px rgb(11 31 51 / 0.55);
+}
+/* The scene above the ground is drawn left of centre to leave room for the panel (x 170–575 of
+   1200). Without the panel beside it, shift it to the middle. In SVG user units. */
+.cf-landing .cf-film__upper {
+  transform: translateX(228px);
+}
+@media (min-width: 1024px) {
+  .cf-landing .cf-film__upper {
+    transform: none;
+  }
+  .cf-landing .cf-film__panel {
+    position: absolute;
+    top: 4%;
+    right: 2.5%;
+    width: min(32%, 20rem);
+    margin: 0;
+  }
+}
+
+.cf-landing .cf-film__closing {
+  margin-top: 0.5rem;
+  font-family: var(--cf-serif);
+  font-size: clamp(1.25rem, 1rem + 1vw, 1.75rem);
+  font-style: italic;
+  font-weight: 400;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  text-align: center;
+}
+
+.cf-landing .cf-film__controls {
+  align-self: center;
+  width: 100%;
+  max-width: 34rem;
+}
+
+/* ---------- Illustration (see illustrations/) ---------- */
+
+/* SVG parts scale and pop from their own centre. */
+.cf-landing svg .cf-in-scale,
+.cf-landing svg .cf-in-pop,
+.cf-landing svg .cf-ambient-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes cf-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+.cf-landing .cf-in-pop {
+  animation: cf-pop var(--cf-d, 520ms) var(--cf-ease) var(--cf-s, 0ms) both;
+}
+
+.cf-landing .cf-building-line {
+  fill: none;
+  stroke: var(--cf-navy);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.cf-landing .cf-building-window-line {
+  fill: none;
+  stroke: var(--cf-navy);
+  stroke-width: 1.1;
+}
+.cf-landing .cf-building-fill {
+  fill: #e4e7ea;
+}
+.cf-landing .cf-building-fill-strong {
+  fill: #c9d0d7;
+}
+.cf-landing .cf-building-window {
+  fill: var(--cf-navy);
+  fill-opacity: 0.82;
+}
+.cf-landing .cf-building-hatch {
+  fill: none;
+  stroke: var(--cf-navy);
+  stroke-opacity: 0.35;
+  stroke-width: 1;
+}
+.cf-landing .cf-building-ornament {
+  fill: none;
+  stroke: var(--cf-navy);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+
+.cf-landing .cf-skyline rect {
+  fill: #dcdfe1;
+}
+.cf-landing .cf-ground {
+  fill: none;
+  stroke: var(--cf-line);
+  stroke-width: 1.2;
+  stroke-opacity: 0.6;
+}
+
+.cf-landing .cf-trunk,
+.cf-landing .cf-pole {
+  fill: none;
+  stroke: var(--cf-navy);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.cf-landing .cf-pole--thin {
+  stroke-width: 2;
+}
+.cf-landing .cf-crown {
+  fill: #c5d6d3;
+  stroke: var(--cf-teal-deep);
+  stroke-width: 1.2;
+}
+.cf-landing .cf-lamp,
+.cf-landing .cf-sign {
+  fill: var(--cf-navy);
+}
+.cf-landing .cf-person {
+  fill: var(--cf-navy);
+  fill-opacity: 0.85;
+}
+
+.cf-landing .cf-streets {
+  fill: none;
+  stroke: var(--cf-line);
+  stroke-width: 1.4;
+  stroke-opacity: 0.55;
+}
+.cf-landing .cf-link {
+  stroke: var(--cf-blue);
+  stroke-width: 2.5;
+}
+.cf-landing .cf-glyph {
+  stroke: var(--cf-ivory);
+  stroke-width: 3;
+  paint-order: stroke;
+}
+.cf-landing .cf-marker-ring {
+  fill: none;
+  stroke: var(--cf-blue);
+  stroke-width: 2;
+}
+
+/* ---------- Shared motion helpers for the sections below the hero ---------- */
+
+/* Hold a section's entrance animations until it is on screen (see PlayInView.jsx). */
+.cf-landing
+  [data-cf-play='waiting']
+  :is(
+    .cf-in-fade,
+    .cf-in-rise,
+    .cf-in-scale,
+    .cf-in-draw,
+    .cf-in-wipe,
+    .cf-in-fill,
+    .cf-in-fill-y,
+    .cf-in-pop
+  ) {
+  animation-play-state: paused;
+}
+
+@keyframes cf-fill-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+.cf-landing .cf-in-fill-y {
+  transform-origin: center top;
+  animation: cf-fill-y var(--cf-d, 800ms) var(--cf-ease) var(--cf-s, 0ms) both;
+}
+
+/* ---------- Ways to report (see InputModes.jsx) ---------- */
+
+.cf-landing .cf-inputs__list {
+  display: grid;
+  gap: 2rem;
+  margin: clamp(2rem, 4vw, 3rem) 0 0;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 640px) {
+  .cf-landing .cf-inputs__list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1024px) {
+  .cf-landing .cf-inputs__list {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.cf-landing .cf-inputs__item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--cf-navy);
+}
+.cf-landing .cf-inputs__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin-bottom: 0.25rem;
+  border-radius: 999px;
+  background: var(--cf-ivory-2);
+  color: var(--cf-teal-deep);
+}
+.cf-landing .cf-inputs__text {
+  color: var(--cf-ink-muted);
+}
+
+/* ---------- The five agents (see WorkflowStory.jsx) ---------- */
+
+.cf-landing .cf-workflow .cf-heading {
+  max-width: 48rem;
+}
+
+.cf-landing .cf-path {
+  position: relative;
+  margin-top: clamp(2.5rem, 5vw, 4rem);
+  /* Full by the time the path reaches the middle of the screen. */
+  --cf-path-fill: clamp(0, calc((var(--cf-progress) - 0.12) * 2.6), 1);
+}
+
+.cf-landing .cf-path__list {
+  position: relative;
+  display: grid;
+  gap: 0.5rem;
+}
+
+/* The line behind the dots: down the left on narrow screens, across on wide ones. */
+.cf-landing .cf-path__track {
+  position: absolute;
+  top: 2.125rem;
+  bottom: 2.125rem;
+  left: calc(2.125rem - 1px);
+  width: 2px;
+  background: rgb(255 255 255 / 0.16);
+}
+.cf-landing .cf-path__fill {
+  position: absolute;
+  inset: 0;
+  background: var(--cf-teal-light);
+  transform: scaleY(var(--cf-path-fill));
+  transform-origin: center top;
+}
+
+.cf-landing .cf-path__node {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 0.75rem;
+  border-radius: 0.875rem;
+  color: var(--cf-on-dark);
+  text-align: left;
+  transition: background-color var(--cf-dur-2) var(--cf-ease);
+}
+.cf-landing .cf-path__node:hover {
+  background: rgb(255 255 255 / 0.05);
+}
+.cf-landing .cf-path__node[aria-selected='true'] {
+  background: rgb(255 255 255 / 0.08);
+}
+.cf-landing .cf-path__node:focus-visible {
+  outline: 2px solid var(--cf-blue-light);
+  outline-offset: 2px;
+}
+
+.cf-landing .cf-path__dot {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 2px solid var(--cf-line-on-dark);
+  border-radius: 999px;
+  background: var(--cf-navy);
+  color: var(--cf-on-dark-muted);
+  font-family: var(--cf-serif);
+  font-size: 1.125rem;
+  transition:
+    background-color var(--cf-dur-2) var(--cf-ease),
+    border-color var(--cf-dur-2) var(--cf-ease),
+    color var(--cf-dur-2) var(--cf-ease),
+    box-shadow var(--cf-dur-2) var(--cf-ease);
+}
+.cf-landing .cf-path__node[data-state='done'] .cf-path__dot {
+  border-color: var(--cf-teal-light);
+  color: var(--cf-teal-light);
+}
+.cf-landing .cf-path__node[data-state='active'] .cf-path__dot {
+  border-color: var(--cf-teal-light);
+  background: var(--cf-teal-light);
+  color: var(--cf-navy);
+  box-shadow: 0 0 0 6px rgb(111 184 180 / 0.2);
+}
+
+.cf-landing .cf-path__text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding-top: 0.2rem;
+}
+.cf-landing .cf-path__name {
+  font-family: var(--cf-serif);
+  font-size: 1.125rem;
+  font-weight: 500;
+  line-height: 1.2;
+}
+.cf-landing .cf-path__summary {
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--cf-on-dark-muted);
+}
+
+@media (min-width: 960px) {
+  .cf-landing .cf-path__list {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 1rem;
+  }
+  .cf-landing .cf-path__track {
+    top: calc(0.75rem + 1.375rem - 1px);
+    bottom: auto;
+    /* From the first dot's centre to the last one's (dots are centred in five columns). */
+    left: calc((100% - 4rem) / 10);
+    right: calc((100% - 4rem) / 10);
+    width: auto;
+    height: 2px;
+  }
+  .cf-landing .cf-path__fill {
+    transform: scaleX(var(--cf-path-fill));
+    transform-origin: left center;
+  }
+  .cf-landing .cf-path__node {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+}
+
+.cf-landing .cf-agent {
+  display: grid;
+  gap: 1.5rem;
+  margin-top: 2rem;
+  padding: clamp(1.25rem, 3vw, 2.25rem);
+  border: 1px solid var(--border);
+  border-radius: 1.25rem;
+  background: var(--cf-navy-2);
+}
+@media (min-width: 960px) {
+  .cf-landing .cf-agent {
+    grid-template-columns: 1.3fr 1fr;
+    gap: 3rem;
+  }
+}
+.cf-landing .cf-agent__intro {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.cf-landing .cf-agent__facts {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin: 0;
+}
+.cf-landing .cf-agent__facts > div {
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border);
+}
+.cf-landing .cf-agent__facts dt {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--cf-teal-light);
+}
+.cf-landing .cf-agent__facts dd {
+  margin: 0.35rem 0 0;
+  line-height: 1.55;
+}
+.cf-landing .cf-workflow__review {
+  margin-top: 1.5rem;
+}
+
+/* ---------- Proof of fix (see ProofOfFix.jsx) ---------- */
+
+/* Registered so the divide can glide on its first appearance. */
+@property --cf-split {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 50%;
+}
+
+.cf-landing .cf-proof__grid {
+  display: grid;
+  gap: 2rem;
+  margin-top: clamp(2rem, 4vw, 3rem);
+}
+@media (min-width: 1024px) {
+  .cf-landing .cf-proof__grid {
+    grid-template-columns: 1.35fr 1fr;
+    align-items: start;
+  }
+}
+
+.cf-landing .cf-compare {
+  margin: 0;
+}
+.cf-landing .cf-compare[data-cf-auto='true'] {
+  transition: --cf-split 1.8s var(--cf-ease) 0.25s;
+}
+.cf-landing .cf-compare__frame {
+  position: relative;
+  aspect-ratio: 8 / 5;
+  overflow: hidden;
+  border: 1px solid var(--cf-hairline);
+  border-radius: 1.25rem;
+  background: var(--cf-ivory-2);
+}
+.cf-landing .cf-compare__frame:has(.cf-compare__range:focus-visible) {
+  outline: 3px solid var(--cf-blue);
+  outline-offset: 3px;
+}
+.cf-landing .cf-compare__frame > svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.cf-landing .cf-compare__after {
+  clip-path: inset(0 0 0 var(--cf-split));
+}
+/*
+ * The handle spans the frame and is moved with a transform (a percentage of its own width, which
+ * is the frame's), so the glide and dragging never trigger layout. The frame clips the overhang.
+ */
+.cf-landing .cf-compare__handle {
+  position: absolute;
+  inset: 0;
+  transform: translateX(var(--cf-split));
+  pointer-events: none;
+}
+.cf-landing .cf-compare__handle::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -1px;
+  width: 2px;
+  background: var(--cf-ivory);
+  box-shadow: 0 0 0 1px rgb(11 31 51 / 0.3);
+}
+.cf-landing .cf-compare__handle::after {
+  content: '\2039\00a0\203A';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 2px solid var(--cf-navy);
+  border-radius: 999px;
+  background: var(--cf-ivory);
+  color: var(--cf-navy);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 6px 18px -8px rgb(11 31 51 / 0.6);
+}
+.cf-landing .cf-compare__tag {
+  position: absolute;
+  bottom: 0.75rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  background: rgb(11 31 51 / 0.85);
+  color: var(--cf-ivory);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+}
+.cf-landing .cf-compare__tag--before {
+  left: 0.75rem;
+}
+.cf-landing .cf-compare__tag--after {
+  right: 0.75rem;
+}
+.cf-landing .cf-compare__badge {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  background: var(--cf-ivory);
+  pointer-events: none;
+}
+/* The slider covers the picture, so a drag anywhere moves the divide. */
+.cf-landing .cf-compare__range {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+.cf-landing .cf-compare__caption {
+  margin-top: 0.75rem;
+  font-size: 0.875rem;
+  color: var(--cf-ink-muted);
+}
+
+.cf-landing .cf-proof__side {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.cf-landing .cf-proof__disclaimer {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.65rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--cf-on-dark);
+}
+.cf-landing .cf-proof__today {
+  display: flex;
+  gap: 0.6rem;
+  padding: 0.9rem 1rem;
+  border: 1px dashed var(--cf-line);
+  border-radius: 0.875rem;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--cf-ink-muted);
+}
+.cf-landing .cf-proof__today svg {
+  flex: none;
+  margin-top: 0.15rem;
+  color: var(--cf-teal-deep);
+}
+
+/* Road illustration (see RoadBeforeAfter.jsx) */
+.cf-landing .cf-road-verge {
+  fill: #e4e0d4;
+}
+.cf-landing .cf-road-joint {
+  fill: none;
+  stroke: #cdc8b9;
+  stroke-width: 1.5;
+}
+.cf-landing .cf-road-asphalt {
+  fill: #8c959d;
+}
+.cf-landing .cf-road-kerb {
+  fill: none;
+  stroke: #5f6a74;
+  stroke-width: 5;
+}
+.cf-landing .cf-road-grain {
+  fill: none;
+  stroke: #7a838b;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.cf-landing .cf-road-paint {
+  fill: #f4f1e6;
+}
+.cf-landing .cf-road-paint--worn {
+  fill-opacity: 0.45;
+}
+.cf-landing .cf-pothole-crack {
+  fill: none;
+  stroke: #3a444d;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.cf-landing .cf-pothole-edge {
+  fill: #b1a891;
+  stroke: #5f6a74;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.cf-landing .cf-pothole-hole {
+  fill: #4a5156;
+}
+.cf-landing .cf-pothole-shadow {
+  fill: #2a3035;
+}
+.cf-landing .cf-pothole-chunk {
+  fill: #6c757d;
+  stroke: #4f5961;
+  stroke-width: 1;
+}
+.cf-landing .cf-pothole-water {
+  fill: #7d93a6;
+  fill-opacity: 0.6;
+}
+.cf-landing .cf-pothole-glint {
+  fill: none;
+  stroke: #dfe7ee;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.cf-landing .cf-patch {
+  fill: #6c767f;
+  stroke: #525c65;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.cf-landing .cf-patch-seam {
+  fill: none;
+  stroke: #79838c;
+  stroke-width: 1.2;
+  stroke-dasharray: 6 5;
+}
+
+/* ---------- Recurrence (see RecurrenceStory.jsx) ---------- */
+
+.cf-landing .cf-recurrence {
+  display: grid;
+  gap: 1.5rem;
+  margin: clamp(2rem, 4vw, 3rem) 0 0;
+}
+@media (min-width: 1024px) {
+  .cf-landing .cf-recurrence {
+    grid-template-columns: 1.3fr 1fr;
+    gap: 2rem;
+  }
+}
+.cf-landing .cf-recurrence__frame {
+  position: relative;
+  aspect-ratio: 640 / 420;
+  overflow: hidden;
+  border: 1px solid var(--cf-hairline);
+  border-radius: 1.25rem;
+  background: var(--cf-ivory);
+}
+.cf-landing .cf-recurrence__frame > svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.cf-landing .cf-recurrence__badge {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 1;
+  background: var(--cf-ivory);
+}
+.cf-landing .cf-recurrence__side {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+.cf-landing .cf-recurrence__controls {
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: 100%;
+  max-width: 34rem;
+}
+
+.cf-landing .cf-rtimeline {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cf-landing .cf-rtimeline__item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding-left: 2rem;
+}
+.cf-landing .cf-rtimeline__dot {
+  position: absolute;
+  top: 0.2rem;
+  left: 0;
+  width: 0.95rem;
+  height: 0.95rem;
+  border: 2px solid var(--cf-navy);
+  border-radius: 999px;
+  background: var(--cf-ivory);
+}
+.cf-landing .cf-rtimeline__item[data-event='fixed'] .cf-rtimeline__dot {
+  border-color: var(--cf-teal);
+  background: var(--cf-teal);
+}
+.cf-landing .cf-rtimeline__item[data-event='again'] .cf-rtimeline__dot {
+  border-color: #8a4b00;
+  background: #8a4b00;
+}
+/* From below this event's dot to the top of the next one's. */
+.cf-landing .cf-rtimeline__line {
+  position: absolute;
+  top: 1.15rem;
+  bottom: calc(-1.25rem - 0.2rem);
+  left: calc(0.475rem - 1px);
+  width: 2px;
+  background: var(--cf-line);
+}
+.cf-landing .cf-rtimeline__day {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--cf-teal-deep);
+}
+.cf-landing .cf-rtimeline__title {
+  font-family: var(--cf-serif);
+  font-size: 1.1875rem;
+  font-weight: 500;
+  line-height: 1.25;
+}
+.cf-landing .cf-rtimeline__note {
+  font-size: 0.875rem;
+  color: var(--cf-ink-muted);
+}
+.cf-landing .cf-alert-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.cf-landing .cf-alert-title svg {
+  color: #f0b86b;
+}
+
+.cf-landing .cf-main-road {
+  fill: none;
+  stroke: #dcd8cc;
+  stroke-width: 26;
+  stroke-linecap: round;
+}
+.cf-landing .cf-main-road__line {
+  fill: none;
+  stroke: var(--cf-ivory);
+  stroke-width: 2;
+  stroke-dasharray: 10 12;
+}
+.cf-landing .cf-block {
+  fill: #ebe7dc;
+  stroke: #d6d1c3;
+  stroke-width: 1;
+}
+.cf-landing .cf-bus-stop {
+  fill: var(--cf-navy);
+}
+.cf-landing .cf-bus-stop__lines {
+  fill: none;
+  stroke: var(--cf-ivory);
+  stroke-width: 1.6;
+}
+.cf-landing .cf-fixed-badge {
+  fill: var(--cf-teal);
+  stroke: var(--cf-ivory);
+  stroke-width: 2;
+}
+.cf-landing .cf-fixed-badge__tick {
+  fill: none;
+  stroke: var(--cf-ivory);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.cf-landing .cf-radius {
+  fill: rgb(29 78 216 / 0.06);
+  stroke: var(--cf-blue);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 6;
+}
+.cf-landing .cf-marker-ring--alert {
+  stroke: #8a4b00;
+}
+
+/* ---------- City map (see CityMapDemo.jsx) ---------- */
+
+.cf-landing .cf-citymap {
+  display: grid;
+  gap: 1.5rem;
+  margin-top: clamp(2rem, 4vw, 3rem);
+}
+@media (min-width: 1024px) {
+  .cf-landing .cf-citymap {
+    grid-template-columns: minmax(0, 1fr) 16rem;
+    gap: 2rem;
+  }
+}
+.cf-landing .cf-citymap__frame {
+  position: relative;
+  aspect-ratio: 1000 / 560;
+  overflow: hidden;
+  border: 1px solid var(--cf-hairline);
+  border-radius: 1.25rem;
+  background: var(--cf-ivory-2);
+}
+.cf-landing .cf-citymap__frame > svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.cf-landing .cf-citymap__badge {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 1;
+  background: var(--cf-ivory);
+}
+
+.cf-landing .cf-cluster {
+  stroke: var(--cf-ivory);
+  stroke-width: 3;
+}
+.cf-landing .cf-cluster__count {
+  fill: var(--cf-ivory);
+  font-family: var(--cf-sans);
+  font-size: 15px;
+  font-weight: 700;
+}
+.cf-landing .cf-key .cf-cluster__count {
+  font-size: 12px;
+}
+/* On phones the maps shrink to about a third, so enlarge the markers and clusters. `scale`
+   combines with the pop-in `transform` animation rather than replacing it. */
+@media (max-width: 639px) {
+  .cf-landing :is(.cf-citymap__frame, .cf-film__frame) svg .cf-in-pop {
+    scale: 1.7;
+  }
+  /* Thin lines scaled this far fall under half a pixel and break up. */
+  .cf-landing :is(.cf-citymap__frame, .cf-film__frame) .cf-streets {
+    stroke-width: 3;
+  }
+}
+
+.cf-landing .cf-marker-recurring {
+  fill: none;
+  stroke: #8a4b00;
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.cf-landing .cf-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.cf-landing .cf-filter .cf-eyebrow {
+  margin-bottom: 0.25rem;
+}
+.cf-landing .cf-filter__chip {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  padding: 0.35rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--card);
+  text-align: left;
+  transition: border-color var(--cf-dur-1) var(--cf-ease);
+}
+.cf-landing .cf-filter__chip:hover {
+  border-color: var(--cf-navy);
+}
+.cf-landing .cf-filter__chip:focus-visible {
+  outline: 2px solid var(--cf-blue);
+  outline-offset: 2px;
+}
+/* Hidden categories: dashed and struck through, so the state does not rely on colour. (No
+   fading: the grey count would drop below text contrast.) */
+.cf-landing .cf-filter__chip[aria-pressed='false'] {
+  border-style: dashed;
+  background: transparent;
+}
+.cf-landing .cf-filter__chip[aria-pressed='false'] .cf-filter__label {
+  text-decoration: line-through;
+}
+.cf-landing .cf-filter__count {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--cf-ink-muted);
+}
+.cf-landing .cf-key__symbol {
+  width: 1.75rem;
+  height: 1.75rem;
+  flex: none;
+}
+.cf-landing .cf-key {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 1.25rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+  color: var(--cf-ink-muted);
+}
+.cf-landing .cf-key li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.cf-landing .cf-key__link {
+  fill: none;
+}
+
+/* ---------- Principles and facts (see PrinciplesBand.jsx) ---------- */
+
+.cf-landing .cf-principles__list {
+  display: grid;
+  gap: 2rem 2.5rem;
+  margin: clamp(2rem, 4vw, 3rem) 0 0;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 640px) {
+  .cf-landing .cf-principles__list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1024px) {
+  .cf-landing .cf-principles__list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.cf-landing .cf-principle {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--cf-navy);
+}
+.cf-landing .cf-principle svg {
+  color: var(--cf-teal-deep);
+}
+.cf-landing .cf-principle p {
+  color: var(--cf-ink-muted);
+}
+
+.cf-landing .cf-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2rem;
+  margin: 0 auto;
+  padding-block: clamp(2.5rem, 5vw, 3.5rem);
+}
+@media (min-width: 1024px) {
+  .cf-landing .cf-facts {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.cf-landing .cf-fact {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 0.35rem;
+}
+.cf-landing .cf-fact__value {
+  margin: 0;
+  font-family: var(--cf-serif);
+  font-size: clamp(2.5rem, 2rem + 2vw, 3.5rem);
+  font-weight: 450;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: var(--cf-teal-light);
+}
+.cf-landing .cf-fact__digits {
+  display: inline-grid;
+}
+.cf-landing .cf-fact__digits > * {
+  grid-area: 1 / 1;
+}
+.cf-landing .cf-fact__reserve {
+  visibility: hidden;
+}
+.cf-landing .cf-fact__label {
+  color: var(--cf-on-dark-muted);
+}
+
+/* ---------- Closing and footer ---------- */
+
+.cf-landing .cf-closing__inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  text-align: center;
+}
+.cf-landing .cf-closing__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+.cf-landing .cf-footer {
+  border-top: 1px solid var(--cf-hairline);
+  background: var(--cf-ivory-2);
+}
+.cf-landing .cf-footer__inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-block: 1.5rem;
+  font-size: 0.875rem;
+  color: var(--cf-ink-muted);
+}
+
+/* ---------- Motion fallbacks ---------- */
+
+/* Reduced motion: no animations at all, so the finished frame is what people see. */
+@media (prefers-reduced-motion: reduce) {
+  .cf-landing *,
+  .cf-landing *::before,
+  .cf-landing *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .cf-landing [data-cf-reveal] {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* The browser cannot drive the timeline (useTimeline sets this): show the finished frame. */
+.cf-landing [data-cf-timeline='unsupported'] *,
+.cf-landing [data-cf-timeline='unsupported'] *::before,
+.cf-landing [data-cf-timeline='unsupported'] *::after {
+  animation: none !important;
+}

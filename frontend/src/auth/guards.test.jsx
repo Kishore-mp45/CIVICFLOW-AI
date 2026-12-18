@@ -57,7 +57,7 @@ describe('start page', () => {
 
   it('shows signed-out visitors the landing page, with a way in', async () => {
     const router = renderApp('/', fakeAuth(null))
-    expect(await heading(/report it/i)).toBeInTheDocument()
+    expect(await heading(/problem is genuinely fixed/i)).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/')
     expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login')
   })
