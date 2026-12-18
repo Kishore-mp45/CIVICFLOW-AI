@@ -118,7 +118,7 @@ complaints `CF-000001`, work orders `WO-000001`. The format is `[Proposed]`.
 | Table | Purpose and key columns |
 |---|---|
 | `workflow_runs` | One pass through the agents: `thread_id` (names the saved checkpoints), `graph_version`, `status`, `current_step`. A complaint has at most one run in progress |
-| `agent_runs` | Each agent call: `agent`, `attempt`, `model`, `prompt_version`, `duration_ms`, `outcome`, token counts, the validated `output` |
+| `agent_runs` | Each agent call: `agent`, `attempt`, `model`, `prompt_version`, `duration_ms`, `outcome`, token counts, the validated `output`, and `activity` (what the agent read, checked and decided, and what came next; see `agents.md`) |
 | `review_tasks` | A request for a human decision: `reasons`, `status`, `decision`, `edits`, `reviewer_id`, `dedupe_key`. A decided task must record decision, reviewer and time |
 | `priority_assessments` | A calculated priority: every factor with its value and weight (`factors`), `config_version_id`, `score`, `level`, `is_current`, and an optional staff override with who, when and why |
 

@@ -8,6 +8,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app.agents.activity import AgentActivity
 from app.agents.base import check_figures, evidence_texts, run_agent_with_retry
 from app.agents.complaint.prompt import PROMPT_VERSION, SYSTEM_PROMPT, build_user_prompt
 from app.agents.complaint.schema import ComplaintAgentOutput
@@ -23,8 +24,10 @@ def run_complaint_agent(
     session: Session,
     settings: Settings,
     llm_client: LLMClientAPI,
+    activity: AgentActivity | None = None,
 ) -> dict[str, Any]:
     """Run the Complaint Agent and return only the ``complaint`` and ``control`` updates."""
+    activity = activity or AgentActivity()
     identity = state.get("identity") or {}
     raw_run_id = identity.get("workflow_run_id")
     workflow_run_id = int(raw_run_id) if raw_run_id is not None else None
@@ -40,6 +43,12 @@ def run_complaint_agent(
     updated_control["current_step"] = "complaint"
 
     categories = list_active_categories(session)
+    activity.check(
+        "Complaint categories",
+        f"{len(categories)} in use: {', '.join(name for _, name, _ in categories)}."
+        if categories
+        else "None are in use.",
+    )
     if not categories:
         return _failure_result(
             updated_control, "No active categories available for complaint classification."
@@ -77,6 +86,12 @@ def run_complaint_agent(
         suggested_category_id=suggested_category_id,
         parts=parts,
     )
+    activity.read_submission(inputs, user_content)
+    if suggested_category_id is not None:
+        activity.read(
+            "Category the citizen chose",
+            by_id.get(suggested_category_id, "One that is no longer in use"),
+        )
 
     validated, error = run_agent_with_retry(
         agent="complaint",
@@ -90,10 +105,18 @@ def run_complaint_agent(
         session=session,
         workflow_run_id=workflow_run_id,
         max_retries=settings.llm_max_retries,
+        activity=activity,
     )
 
     if validated is None:
         return _failure_result(updated_control, error or "Complaint agent failed.")
+
+    notes = [validated.summary]
+    if validated.hazard_indicators:
+        notes.append(f"Danger signs: {', '.join(validated.hazard_indicators)}.")
+    if validated.possible_multiple_issues:
+        notes.append("It may describe more than one problem.")
+    activity.decide(validated.category_name, "\n".join(notes))
 
     return {
         "complaint": validated.model_dump(mode="json"),

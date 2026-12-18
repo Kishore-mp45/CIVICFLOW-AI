@@ -17,6 +17,7 @@ run_<name>_agent(
     session: Session,
     settings: Settings,
     llm_client: LLMClientAPI,
+    activity: AgentActivity | None = None,  # collects the steps described in Section 5
 ) -> dict[str, Any]
 ```
 
@@ -118,6 +119,22 @@ Shared helpers live in `backend/app/agents/base.py` (`P8-T03`):
   - The Prioritization Agent must return every requested factor (a `null` rating is allowed).
   - Stops immediately on non-retryable `LLMError` (such as `LLMAuthError`).
   - Persists an `AgentRun` row (`backend/app/db/models/workflow.py`) for **every** attempt when `session` and `workflow_run_id` are supplied, recording `agent`, `attempt`, `model`, `prompt_version`, `duration_ms`, `outcome` (`"ok"`, `"invalid_output"`, `"error"`), `input_tokens`, `output_tokens`, `output`, and `error`.
+
+### What each agent did (`agent_runs.activity`)
+
+Staff can follow an agent's work, not only its answer. Each agent records four parts as it runs (`backend/app/agents/activity.py`). The AI pipeline page and the review page show them.
+
+| Part | What it holds |
+|---|---|
+| `read` | What the agent was given: the citizen's text, what was read from each file, and what earlier agents found. Masked as in the prompt, then cut to 600 characters. A file that did not fit in the prompt is marked as not read |
+| `checked` | Each lookup it ran and what came back. Nearby complaints are counted, not described |
+| `decided` | The result and the reason, or "No valid answer" if the step failed |
+| `next` | The action and reasons the routing rules returned (`backend/app/workflow/routing.py`). `_save_activity` in `nodes.py` adds it |
+
+- The record is on the row of the last attempt. A step that rules settle without the model (no responsible department), or that stops before calling it, gets a row with no `model` and no `output`. The dashboard does not count such a row as an AI suggestion.
+- It is a record only. It is never put into a prompt, the workflow state or a decision.
+- Runs from before migration `0007` have none, so the pages show only their answers.
+- When retention deletes a file, the text read from it is also removed here.
 
 ---
 

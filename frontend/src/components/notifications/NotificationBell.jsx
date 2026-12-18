@@ -79,7 +79,7 @@ export function NotificationBell({ unreadCount, onChanged }) {
         <button
           type="button"
           aria-label={label}
-          className="relative flex size-11 items-center justify-center rounded-lg hover:bg-white/10 focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-hidden"
+          className="relative flex size-11 items-center justify-center rounded-full hover:bg-card focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-hidden"
         >
           <BellIcon aria-hidden="true" />
           {unreadCount > 0 ? (

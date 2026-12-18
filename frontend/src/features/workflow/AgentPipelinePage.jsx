@@ -1,30 +1,18 @@
 import { priorityLabel } from '@/utils/priority'
-import {
-  ActivityIcon,
-  AlertTriangleIcon,
-  PlayIcon,
-  RefreshCwIcon,
-  SparklesIcon,
-} from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { AlertTriangleIcon, RefreshCwIcon, SparklesIcon } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 
-import {
-  PIPELINE_STAGES_META,
-  getComplaintWorkflowTrace,
-  listWorkflowRuns,
-  simulateComplaintPipeline,
-} from '@/api/workflow'
+import { getComplaintWorkflowTrace, listWorkflowRuns } from '@/api/workflow'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { EmptyState, ErrorState, LoadingState } from '@/components/common/states'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Spinner } from '@/components/ui/spinner'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { cn } from '@/lib/utils'
 import { formatDateTime } from '@/utils/format'
+import { reasonLabel } from '@/utils/reviewReasons'
 
 import { AgentPipelineStepper } from './AgentPipelineStepper'
 
@@ -50,8 +38,6 @@ function formatCode(value) {
     .replace(/^\w/, (c) => c.toUpperCase())
 }
 
-const STEP_ANIMATION_DELAY_MS = 650
-
 export default function AgentPipelinePage() {
   usePageTitle('5-Agent AI Pipeline')
   const location = useLocation()
@@ -68,21 +54,6 @@ export default function AgentPipelinePage() {
 
   const [traceTick, setTraceTick] = useState(0)
   const [traceState, setTraceState] = useState({ key: null, data: null, error: null })
-
-  const [simulating, setSimulating] = useState(false)
-  const [simulateError, setSimulateError] = useState(null)
-  const [animatedStep, setAnimatedStep] = useState(null)
-
-  const animationTimersRef = useRef([])
-
-  const clearAnimationTimers = useCallback(() => {
-    for (const timer of animationTimersRef.current) {
-      clearTimeout(timer)
-    }
-    animationTimersRef.current = []
-  }, [])
-
-  useEffect(() => clearAnimationTimers, [clearAnimationTimers])
 
   useEffect(() => {
     let active = true
@@ -147,9 +118,7 @@ export default function AgentPipelinePage() {
   }, [runsTick])
 
   useEffect(() => {
-    if (!selectedComplaintId || trace?.run_status !== 'running' || animatedStep !== null) {
-      return undefined
-    }
+    if (!selectedComplaintId || trace?.run_status !== 'running') return undefined
     const intervalId = setInterval(() => {
       getComplaintWorkflowTrace(selectedComplaintId)
         .then((data) => {
@@ -161,13 +130,9 @@ export default function AgentPipelinePage() {
       refreshRunsQuietly()
     }, 3000)
     return () => clearInterval(intervalId)
-  }, [selectedComplaintId, trace?.run_status, animatedStep, traceRequestKey, refreshRunsQuietly])
+  }, [selectedComplaintId, trace?.run_status, traceRequestKey, refreshRunsQuietly])
 
   function handleSelectComplaint(complaintId) {
-    clearAnimationTimers()
-    setAnimatedStep(null)
-    setSimulating(false)
-    setSimulateError(null)
     setSelectedComplaintId(complaintId)
     const nextParams = new URLSearchParams(searchParams)
     nextParams.set('complaintId', String(complaintId))
@@ -178,46 +143,6 @@ export default function AgentPipelinePage() {
     setRunsTick((tick) => tick + 1)
     if (selectedComplaintId) setTraceTick((tick) => tick + 1)
   }
-
-  async function handleSimulateRun() {
-    if (!selectedComplaintId || simulating) return
-    clearAnimationTimers()
-    setSimulateError(null)
-    setSimulating(true)
-    setAnimatedStep(1)
-
-    try {
-      const updatedTrace = await simulateComplaintPipeline(selectedComplaintId)
-      setTraceState({ key: traceRequestKey, data: updatedTrace, error: null })
-
-      for (let step = 2; step <= 5; step += 1) {
-        const timer = setTimeout(
-          () => {
-            setAnimatedStep(step)
-          },
-          (step - 1) * STEP_ANIMATION_DELAY_MS,
-        )
-        animationTimersRef.current.push(timer)
-      }
-
-      const finishTimer = setTimeout(() => {
-        setAnimatedStep(null)
-        setSimulating(false)
-        refreshRunsQuietly()
-      }, 5 * STEP_ANIMATION_DELAY_MS)
-      animationTimersRef.current.push(finishTimer)
-    } catch (err) {
-      clearAnimationTimers()
-      setAnimatedStep(null)
-      setSimulating(false)
-      setSimulateError(err)
-    }
-  }
-
-  const activeAnimatedMeta =
-    animatedStep != null
-      ? PIPELINE_STAGES_META.find((stage) => stage.step_number === animatedStep)
-      : null
 
   return (
     <div className="flex flex-col gap-6">
@@ -231,8 +156,8 @@ export default function AgentPipelinePage() {
             <h1 className="text-2xl">5-Agent Sequential AI Pipeline</h1>
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
-            Inspect how each complaint advances step-by-step through Classification, Verification,
-            Prioritization, Department Routing, and Resolution Drafting.
+            Follow one complaint through the five agents: what each one read, checked and decided,
+            and where the complaint went next.
           </p>
         </div>
 
@@ -253,19 +178,19 @@ export default function AgentPipelinePage() {
       ) : runs.length === 0 ? (
         <EmptyState
           title="No workflow runs yet"
-          description="Submit or seed a complaint to inspect its 5-agent sequential pipeline trace."
+          description="The agents start when a citizen sends a complaint. Their work then shows here."
         />
       ) : (
         <div className="grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
-          <Card className="h-fit">
+          <Card className="h-fit lg:sticky lg:top-6">
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between gap-2">
                 <CardTitle className="text-base">Complaint runs</CardTitle>
                 <Badge variant="secondary">{runs.length}</Badge>
               </div>
-              <CardDescription>Select a complaint to inspect or simulate its run.</CardDescription>
+              <CardDescription>Select a complaint to see what the agents did.</CardDescription>
             </CardHeader>
-            <CardContent className="flex max-h-[640px] flex-col gap-2 overflow-y-auto">
+            <CardContent className="flex max-h-[min(40rem,calc(100dvh-11rem))] flex-col gap-2 overflow-y-auto">
               {runs.map((run) => {
                 const isSelected = run.complaint_id === selectedComplaintId
                 const completedCount = Number(run.completed_agents ?? 0)
@@ -350,56 +275,35 @@ export default function AgentPipelinePage() {
               <>
                 <Card>
                   <CardHeader>
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="flex flex-col gap-1.5">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <CardTitle className="text-xl">{trace.complaint_reference}</CardTitle>
-                          <StatusBadge status={trace.complaint_status} />
-                          {trace.priority_level ? (
-                            <Badge className={PRIORITY_TONES[trace.priority_level] ?? ''}>
-                              {priorityLabel(trace.priority_level)}
-                              {trace.priority_score != null
-                                ? ` (${Number(trace.priority_score).toFixed(0)}/100)`
-                                : ''}
-                            </Badge>
-                          ) : null}
-                          {trace.run_status ? (
-                            <Badge
-                              className={
-                                RUN_STATUS_TONES[trace.run_status] ?? RUN_STATUS_TONES.pending
-                              }
-                            >
-                              Run: {formatCode(trace.run_status)}
-                            </Badge>
-                          ) : null}
-                        </div>
-
-                        <CardDescription>
-                          {trace.workflow_run_id
-                            ? `Workflow run #${trace.workflow_run_id}`
-                            : 'No workflow run recorded yet'}
-                          {trace.graph_version ? ` · Graph ${trace.graph_version}` : ''}
-                          {trace.current_step
-                            ? ` · Current step: ${formatCode(trace.current_step)}`
+                    <div className="flex flex-wrap items-center gap-2">
+                      <CardTitle className="text-xl">{trace.complaint_reference}</CardTitle>
+                      <StatusBadge status={trace.complaint_status} />
+                      {trace.priority_level ? (
+                        <Badge className={PRIORITY_TONES[trace.priority_level] ?? ''}>
+                          {priorityLabel(trace.priority_level)}
+                          {trace.priority_score != null
+                            ? ` (${Number(trace.priority_score).toFixed(0)}/100)`
                             : ''}
-                        </CardDescription>
-                      </div>
-
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className={trace.can_simulate ? undefined : 'hidden'}
-                        onClick={handleSimulateRun}
-                        disabled={simulating || !selectedComplaintId}
-                      >
-                        {simulating ? (
-                          <Spinner aria-hidden="true" role="presentation" />
-                        ) : (
-                          <PlayIcon aria-hidden="true" data-icon="inline-start" />
-                        )}
-                        {simulating ? 'Preparing preview…' : 'Preview a simulated run'}
-                      </Button>
+                        </Badge>
+                      ) : null}
+                      {trace.run_status ? (
+                        <Badge
+                          className={RUN_STATUS_TONES[trace.run_status] ?? RUN_STATUS_TONES.pending}
+                        >
+                          Run: {formatCode(trace.run_status)}
+                        </Badge>
+                      ) : null}
                     </div>
+
+                    <CardDescription>
+                      {trace.workflow_run_id
+                        ? `Workflow run #${trace.workflow_run_id}`
+                        : 'No workflow run recorded yet'}
+                      {trace.graph_version ? ` · Graph ${trace.graph_version}` : ''}
+                      {trace.current_step
+                        ? ` · Current step: ${formatCode(trace.current_step)}`
+                        : ''}
+                    </CardDescription>
                   </CardHeader>
 
                   <CardContent className="flex flex-col gap-3">
@@ -424,7 +328,7 @@ export default function AgentPipelinePage() {
                                 : 'bg-tone-warning text-tone-warning-foreground'
                             }
                           >
-                            {formatCode(reason)}
+                            {reasonLabel(reason)}
                           </Badge>
                         ))}
                       </div>
@@ -432,42 +336,10 @@ export default function AgentPipelinePage() {
                   </CardContent>
                 </Card>
 
-                {trace.simulated ? (
-                  <Alert variant="warning" role="status">
-                    <AlertTriangleIcon aria-hidden="true" />
-                    <AlertTitle>Simulated preview, not real results</AlertTitle>
-                    <AlertDescription>
-                      Made from keyword rules for demonstration. No AI model was called and nothing
-                      was saved. Press Refresh to see the real record.
-                    </AlertDescription>
-                  </Alert>
-                ) : null}
-
-                {simulateError ? (
-                  <Alert variant="destructive" role="alert">
-                    <AlertTitle>Simulation failed</AlertTitle>
-                    <AlertDescription>{simulateError.message}</AlertDescription>
-                  </Alert>
-                ) : null}
-
-                {activeAnimatedMeta ? (
-                  <Alert variant="info" role="status" aria-live="polite">
-                    <ActivityIcon aria-hidden="true" />
-                    <AlertTitle>
-                      Simulated preview — step {activeAnimatedMeta.step_number} of 5
-                    </AlertTitle>
-                    <AlertDescription>
-                      Running <strong>{activeAnimatedMeta.shortTitle}</strong>:{' '}
-                      {activeAnimatedMeta.description}
-                    </AlertDescription>
-                  </Alert>
-                ) : null}
-
                 <AgentPipelineStepper
+                  key={trace.complaint_id}
                   stages={trace.stages ?? []}
-                  animatedStep={animatedStep}
-                  title="Sequential Execution Flowchart"
-                  description="Click Inspect output on any agent card to view its structured findings, policy citations, and JSON trace."
+                  defaultOpen
                 />
               </>
             ) : (

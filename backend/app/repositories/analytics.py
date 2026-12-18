@@ -364,6 +364,7 @@ def fetch_ai_oversight(
     for run_id, agent in session.execute(
         select(AgentRun.workflow_run_id, AgentRun.agent).where(
             AgentRun.outcome == "ok",
+            AgentRun.output.is_not(None),
             AgentRun.workflow_run_id.in_(
                 select(WorkflowRun.id).where(WorkflowRun.complaint_id.in_(ids))
             ),

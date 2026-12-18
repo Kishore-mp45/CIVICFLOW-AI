@@ -1,4 +1,4 @@
-"""Dashboard figures, map, audit search and the pipeline preview (Phase 11, AC-15, AC-16)."""
+"""Dashboard figures, map and audit search (Phase 11, AC-15, AC-16)."""
 
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -9,13 +9,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.config import get_settings
-from app.db.models import AgentRun, Notification, WorkflowRun, WorkOrder
-from app.db.session import get_db
-from app.main import create_app
+from app.db.models import Notification, WorkOrder
 from app.repositories.analytics import LOCAL_TIME
 from app.services import work_order as work_order_service
-from tests.conftest import PASSWORD, csrf, make_settings, make_user, sign_in
+from tests.conftest import PASSWORD, make_user, sign_in
 from tests.integration.test_agents import no_policies  # noqa: F401  (autouse fixture)
 from tests.integration.test_work_orders import Field, context
 
@@ -91,33 +88,6 @@ def test_audit_search_by_reference_and_email(db: Session, client: TestClient) ->
     assert search(complaint_reference="CF-NOPE") == []
     today = datetime.now(LOCAL_TIME).date().isoformat()
     assert search(complaint_reference=reference, date_to=today)
-
-
-def test_the_pipeline_preview_saves_nothing_and_is_development_only(db: Session) -> None:
-    case = Field(db)
-    case.advance()  # a run waiting for approval, with real agent records
-
-    def counts() -> tuple[int, int, str]:
-        run = db.scalars(select(WorkflowRun)).one()
-        total = db.scalar(select(func.count()).select_from(AgentRun)) or 0
-        return total, db.scalar(select(func.count()).select_from(WorkflowRun)) or 0, run.status
-
-    before, level = counts(), case.complaint.priority_level
-    url = f"/api/v1/workflow/complaints/{case.complaint.id}/simulate"
-    for environment, expected in (("development", 200), ("test", 404)):
-        settings = make_settings(app_env=environment)
-        app = create_app(settings)
-        app.dependency_overrides[get_db] = lambda: db
-        app.dependency_overrides[get_settings] = lambda settings=settings: settings
-        with TestClient(app, base_url="http://localhost") as client:
-            sign_in(client, case.staff.email, PASSWORD)
-            response = client.post(url, headers=csrf(client))
-        assert response.status_code == expected, response.text
-        if expected == 200:
-            assert response.json()["simulated"] is True
-
-    db.refresh(case.complaint)
-    assert (counts(), case.complaint.priority_level) == (before, level)
 
 
 def test_a_day_is_an_indian_day(db: Session, client: TestClient) -> None:

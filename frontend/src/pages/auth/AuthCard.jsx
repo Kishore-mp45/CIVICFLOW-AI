@@ -10,10 +10,10 @@ import {
 /** The shared frame for the sign in, register and password reset pages. */
 export function AuthCard({ title, description, footer, children }) {
   return (
-    <Card>
+    <Card className="border-0 bg-transparent">
       <CardHeader>
         <CardTitle>
-          <h1 className="text-2xl">{title}</h1>
+          <h1>{title}</h1>
         </CardTitle>
         {description ? <CardDescription>{description}</CardDescription> : null}
       </CardHeader>

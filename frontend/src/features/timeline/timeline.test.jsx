@@ -94,9 +94,8 @@ describe('timeline helpers', () => {
     expect(map.has(2)).toBe(false)
   })
 
-  it('merges finished agent steps in time order and ignores a simulated preview', () => {
+  it('merges finished agent steps in time order', () => {
     const trace = {
-      simulated: false,
       stages: [
         {
           agent: 'verification',
@@ -111,7 +110,6 @@ describe('timeline helpers', () => {
     const merged = mergeAgentSteps(EVENTS, trace)
     expect(merged.map((e) => e.id)).toEqual([1, 'agent-verification', 2, 3, 4])
     expect(merged[1].title).toBe('Verification Agent finished')
-    expect(mergeAgentSteps(EVENTS, { ...trace, simulated: true })).toBe(EVENTS)
     expect(mergeAgentSteps(EVENTS, null)).toBe(EVENTS)
   })
 })
@@ -154,7 +152,6 @@ describe('ComplaintTimelineCard', () => {
 
   it('loads the complaint timeline and adds AI steps for staff views', async () => {
     workflowApi.getComplaintWorkflowTrace.mockResolvedValue({
-      simulated: false,
       stages: [
         {
           agent: 'complaint',

@@ -82,11 +82,10 @@ export function describeActor(event) {
 
 /**
  * Adds the AI agent steps that finished (from the workflow trace) to the recorded events,
- * in time order. Only for roles allowed to see AI output. A simulated preview is ignored,
- * because nothing in it really happened.
+ * in time order. Only for roles allowed to see AI output.
  */
 export function mergeAgentSteps(events, trace) {
-  if (!trace || trace.simulated) return events
+  if (!trace) return events
   const steps = (trace.stages ?? [])
     .filter((stage) => stage.status === 'completed' && stage.created_at)
     .map((stage) => ({

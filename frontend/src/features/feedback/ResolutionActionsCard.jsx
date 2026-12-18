@@ -248,9 +248,7 @@ export function ResolutionActionsCard({ complaint, timeline = [], onUpdated }) {
             ) : null}
             {completionFiles.length > 0 ? (
               <div className="flex flex-col gap-2">
-                <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                  Completion evidence
-                </p>
+                <p className="text-xs font-medium text-muted-foreground">Completion evidence</p>
                 <ul className="grid gap-3 sm:grid-cols-2">
                   {completionFiles.map((file) =>
                     file.media_kind === 'image' ? (

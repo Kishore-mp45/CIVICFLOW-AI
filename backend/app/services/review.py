@@ -774,6 +774,7 @@ def get_review_detail(session: Session, review_id: int) -> dict[str, Any]:
                 "output_tokens": r.output_tokens,
                 "output": r.output,
                 "error": r.error,
+                "activity": r.activity,
                 "created_at": r.created_at,
             }
             for r in agent_runs

@@ -74,6 +74,7 @@ def gather_gis_context(session: Session, state: WorkflowState) -> dict[str, Any]
             "jurisdiction_message": "Location coordinates are missing.",
             "nearby_open": [],
             "nearby_closed": [],
+            "nearby_searched": False,
             "search_distance_m": distance_m,
             "search_window_days": window_days,
         }
@@ -89,6 +90,7 @@ def gather_gis_context(session: Session, state: WorkflowState) -> dict[str, Any]
             "jurisdiction_message": f"Invalid location coordinates: {exc}",
             "nearby_open": [],
             "nearby_closed": [],
+            "nearby_searched": False,
             "search_distance_m": distance_m,
             "search_window_days": window_days,
         }
@@ -127,6 +129,7 @@ def gather_gis_context(session: Session, state: WorkflowState) -> dict[str, Any]
         "jurisdiction_message": jurisdiction.message,
         "nearby_open": [_serialize_nearby_match(m) for m in nearby.open_matches],
         "nearby_closed": [_serialize_nearby_match(m) for m in nearby.closed_matches],
+        "nearby_searched": True,
         "search_distance_m": distance_m,
         "search_window_days": window_days,
     }

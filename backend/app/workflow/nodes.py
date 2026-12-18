@@ -7,6 +7,7 @@ review task or information request, followed by a side-effect-free ``wait_*`` no
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable, Mapping, Sequence
 from copy import deepcopy
 from typing import Any, Protocol, cast
@@ -18,6 +19,7 @@ from langgraph.types import interrupt
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.agents.activity import AgentActivity, shown
 from app.agents.complaint.agent import run_complaint_agent
 from app.agents.department.agent import run_department_agent
 from app.agents.prioritization.agent import run_prioritization_agent
@@ -26,9 +28,10 @@ from app.agents.resolution.agent import run_resolution_agent
 from app.agents.verification.agent import run_verification_agent
 from app.core.config import Settings
 from app.db.models.complaints import Complaint
-from app.db.models.workflow import WorkflowRun
+from app.db.models.workflow import AgentRun, WorkflowRun
 from app.llm.client import LLMClientAPI
 from app.schemas.configuration import ReviewConfig, ScoringConfig
+from app.schemas.workflow import ActivityNext
 from app.services import configuration, lifecycle, scoring
 from app.services.scoring import FactorRatingInput
 from app.workflow.routing import (
@@ -47,6 +50,8 @@ from app.workflow.state import (
     effective_category_id,
     effective_factor_ratings,
 )
+
+logger = logging.getLogger("app.workflow.nodes")
 
 _VALID_REVIEW_RESUME_DECISIONS = frozenset(
     {
@@ -73,6 +78,7 @@ class _AgentRunner(Protocol):
         session: Session,
         settings: Settings,
         llm_client: LLMClientAPI,
+        activity: AgentActivity | None = None,
     ) -> dict[str, Any]: ...
 
 
@@ -226,6 +232,48 @@ def _save_category(session: Session, state: WorkflowState) -> None:
         complaint.category_id = category_id
 
 
+def _step_error(state: WorkflowState, agent: str) -> str | None:
+    for entry in (state.get("control") or {}).get("errors") or []:
+        if agent in (entry.get("agent"), entry.get("step")):
+            return str(entry.get("error"))
+    return None
+
+
+def _save_activity(
+    session: Session,
+    activity: AgentActivity,
+    *,
+    agent: str,
+    state: WorkflowState,
+    review_config: ReviewConfig,
+) -> None:
+    """Put what the agent did, and where the rules send the complaint next, on its run row."""
+    _, workflow_run_id = _extract_identity_ids(state)
+    if workflow_run_id is None:
+        return
+    route = _decision_for_step(agent, state, review_config)
+    failed = "agent_failure" in route.reasons
+    problem = shown(_step_error(state, agent) or route.detail) if failed else None
+    if failed:
+        activity.decide("No valid answer", problem)
+    activity.log.next = ActivityNext(
+        action=route.action,
+        reasons=route.reasons,
+        detail=None if failed else shown(route.detail) or None,
+    )
+
+    run = activity.run
+    if run is None:  # rules settled this step, or it stopped, before any model call was saved
+        run = AgentRun(
+            workflow_run_id=workflow_run_id,
+            agent=agent,
+            outcome="error" if failed else "ok",
+            error=problem,
+        )
+        session.add(run)
+    run.activity = activity.log.model_dump(mode="json")
+
+
 def _make_durable_agent_node(
     *,
     node_name: str,
@@ -233,6 +281,7 @@ def _make_durable_agent_node(
     session: Session,
     settings: Settings,
     llm_client: LLMClientAPI,
+    review_config: ReviewConfig | None,
 ) -> _GraphNode:
     """Wrap an agent runner with active-complaint guard and unexpected-error capture."""
 
@@ -247,6 +296,16 @@ def _make_durable_agent_node(
         updated_control["current_step"] = node_name
         updated_control["errors"] = _clear_step_errors(updated_control, node_name)
         cleaned_state: WorkflowState = {**state, "control": updated_control}
+        activity = AgentActivity()
+
+        def save_activity(changes: Mapping[str, Any]) -> None:
+            _save_activity(
+                session,
+                activity,
+                agent=node_name,
+                state=cast(WorkflowState, {**state, **changes}),
+                review_config=_resolve_review_config(session, review_config),
+            )
 
         try:
             result = runner(
@@ -254,6 +313,7 @@ def _make_durable_agent_node(
                 session=session,
                 settings=settings,
                 llm_client=llm_client,
+                activity=activity,
             )
             result_control = result.get("control")
             if isinstance(result_control, Mapping):
@@ -263,9 +323,11 @@ def _make_durable_agent_node(
             merged_control.setdefault("current_step", node_name)
             if node_name == "complaint":
                 _save_category(session, cast(WorkflowState, {**state, **result}))
+            changes = {**result, "control": merged_control}
+            save_activity(changes)
             # Save before the checkpoint moves on, so a crash cannot lose what this step wrote.
             session.commit()
-            return {**result, "control": merged_control}
+            return changes
         except Exception as exc:
             session.rollback()
             errors = list(updated_control.get("errors") or [])
@@ -277,7 +339,19 @@ def _make_durable_agent_node(
                 }
             )
             updated_control["errors"] = errors
-            return {node_name: None, "control": updated_control}
+            changes = {node_name: None, "control": updated_control}
+            activity.run = None  # undone by the rollback
+            try:
+                save_activity(changes)
+                session.commit()
+            except Exception as problem:
+                # Staff still get the complaint. Only the record of this step is lost.
+                session.rollback()
+                logger.warning(
+                    "agent_activity_not_saved",
+                    extra={"agent": node_name, "error": type(problem).__name__},
+                )
+            return changes
 
     return _node
 
@@ -364,6 +438,7 @@ def build_durable_graph(
                 session=session,
                 settings=settings,
                 llm_client=llm_client,
+                review_config=review_config,
             ),
         )
 

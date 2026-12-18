@@ -37,4 +37,4 @@ Admin only. Filters: complaint (ID or reference), user (ID or email), action, da
 
 ## Pipeline page
 
-Shows real workflow records. In development (`APP_ENV=development`) it can also show a **simulated preview** built from keyword rules: clearly labelled, no model called, nothing saved. It is refused in other environments.
+Shows real workflow records only. Pick a complaint to see what each of the five agents read, checked and decided, and where the complaint went next. The model's full answer is one click away. Runs from before steps were recorded show only that answer. `docs/agents.md`, Section 5, describes the record.

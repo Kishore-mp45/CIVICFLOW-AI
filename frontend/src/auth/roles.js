@@ -36,3 +36,14 @@ export function homePathFor(role) {
   if (portals.length === 0) return '/forbidden'
   return role === ROLES.ADMIN ? '/admin' : portals[0].path
 }
+
+/**
+ * Whether a remembered page may be reopened after sign-in. It can belong to whoever was signed in
+ * before, so another role's portal (and the "no access" page itself) is not followed.
+ */
+export function canOpen(role, path) {
+  const bare = path.split(/[?#]/)[0]
+  if (bare === '/forbidden') return false
+  const owner = PORTALS.find((p) => bare === p.path || bare.startsWith(`${p.path}/`))
+  return !owner || owner.roles.includes(role)
+}

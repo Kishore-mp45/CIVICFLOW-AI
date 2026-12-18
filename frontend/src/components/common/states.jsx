@@ -28,8 +28,7 @@ export function LoadingState({ label = 'Loading' }) {
 /** Shown when a list or page has nothing to display. Say what to do next. */
 export function EmptyState({ title, description, action }) {
   return (
-    <Empty className="border border-dashed bg-card/70">
-      <span aria-hidden="true" className="h-1.5 w-12 rounded-full bg-signal" />
+    <Empty className="border bg-paper-2">
       <EmptyHeader>
         <EmptyTitle>{title}</EmptyTitle>
         {description ? <EmptyDescription>{description}</EmptyDescription> : null}

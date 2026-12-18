@@ -516,7 +516,7 @@ def _offline_agent_context(
     passages_by_id = {int(item["chunk_id"]): item for item in passages}
     retrieved_ids_by_step: dict[str, set[int]] = {"department": set(), "resolution": set()}
     scoring_config = ScoringConfig.model_validate(SAMPLE_SCORING)
-    config_version = SimpleNamespace(id=1)
+    config_version = SimpleNamespace(id=1, version=1)
 
     def _fake_list_categories(_session: Session) -> list[tuple[int, str, str | None]]:
         return list(SAMPLE_CATEGORY_LIST)

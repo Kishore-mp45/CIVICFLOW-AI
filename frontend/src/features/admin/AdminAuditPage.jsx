@@ -358,20 +358,20 @@ export default function AdminAuditPage() {
                             ) : null}
                             <div className="grid gap-4 md:grid-cols-2">
                               <div>
-                                <p className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                                <p className="mb-1 text-xs font-medium text-muted-foreground">
                                   Before
                                 </p>
-                                <pre className="max-h-64 overflow-auto rounded-md border bg-card p-3 font-mono text-xs">
+                                <pre className="max-h-64 overflow-auto border-t bg-paper-2 p-3 font-mono text-xs">
                                   {entry.before !== null
                                     ? JSON.stringify(entry.before, null, 2)
                                     : 'null'}
                                 </pre>
                               </div>
                               <div>
-                                <p className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                                <p className="mb-1 text-xs font-medium text-muted-foreground">
                                   After
                                 </p>
-                                <pre className="max-h-64 overflow-auto rounded-md border bg-card p-3 font-mono text-xs">
+                                <pre className="max-h-64 overflow-auto border-t bg-paper-2 p-3 font-mono text-xs">
                                   {entry.after !== null
                                     ? JSON.stringify(entry.after, null, 2)
                                     : 'null'}

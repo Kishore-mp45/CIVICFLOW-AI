@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from copy import deepcopy
 from typing import Any, cast
 
 from sqlalchemy.orm import Session
 
+from app.agents.activity import AgentActivity, counted
 from app.agents.base import run_agent_with_retry
 from app.agents.verification import tools
 from app.agents.verification.prompt import PROMPT_VERSION, SYSTEM_PROMPT, build_user_prompt
@@ -15,7 +16,7 @@ from app.agents.verification.schema import VerificationAgentOutput, Verification
 from app.core.config import Settings
 from app.llm.client import LLMClientAPI, model_for_agent
 from app.support.gis.jurisdiction import JurisdictionStatus
-from app.workflow.state import WorkflowState
+from app.workflow.state import WorkflowState, effective_location
 
 _VALID_JURISDICTION_STATUSES = frozenset({"found", "outside", "unclear"})
 
@@ -56,15 +57,62 @@ def _make_validator(
     return _validate
 
 
+def _describe_area(gis_context: Mapping[str, Any]) -> str:
+    if gis_context.get("jurisdiction_status") == "found":
+        return f"Inside {gis_context['area_name']} ({gis_context['area_type']})."
+    return str(gis_context.get("jurisdiction_message") or "The area could not be confirmed.")
+
+
+def _describe_nearby(gis_context: Mapping[str, Any]) -> str:
+    """Counts and distances only: the other complaints may belong to another department."""
+    if not gis_context.get("nearby_searched", True):
+        return "Not searched, because the location is missing or not valid."
+    still_open, closed = gis_context["nearby_open"], gis_context["nearby_closed"]
+    where = (
+        f"within {gis_context['search_distance_m']:g} m "
+        f"in the last {gis_context['search_window_days']} days"
+    )
+    if not still_open and not closed:
+        return f"None {where}."
+    nearest = min(item["distance_m"] for item in (*still_open, *closed))
+    return (
+        f"{len(still_open)} open and {len(closed)} closed {where}. "
+        f"The nearest is {nearest:.0f} m away."
+    )
+
+
+def _describe_findings(output: VerificationAgentOutput) -> tuple[str, str]:
+    """The result and the reason, in the words staff will read."""
+    found: list[str] = []
+    why: list[str] = []
+    if not output.is_complete or output.missing_details:
+        found.append("Details are missing")
+        why.append(f"Missing: {'; '.join(output.missing_details) or 'not listed'}.")
+    if output.contradictions:
+        found.append("The evidence does not agree")
+        why.append(f"Conflict: {'; '.join(output.contradictions)}.")
+    if output.possible_duplicate_ids:
+        found.append("It may already be reported")
+        same = counted(len(output.possible_duplicate_ids), "open complaint")
+        why.append(f"It looks like {same} nearby.")
+    if not found:
+        return "Ready to act on", "Nothing is missing, conflicting or already reported."
+    return ". ".join(found), "\n".join(why)
+
+
 def run_verification_agent(
     state: WorkflowState,
     *,
     session: Session,
     settings: Settings,
     llm_client: LLMClientAPI,
+    activity: AgentActivity | None = None,
 ) -> dict[str, Any]:
     """Execute the Verification Agent against PostGIS context and structured LLM output."""
+    activity = activity or AgentActivity()
     gis_context = tools.gather_gis_context(session, state)
+    activity.check("Municipal area", _describe_area(gis_context))
+    activity.check("Similar complaints nearby", _describe_nearby(gis_context))
     nearby_open = list(gis_context.get("nearby_open") or [])
     nearby_closed = list(gis_context.get("nearby_closed") or [])
     allowed_open_ids = {
@@ -74,6 +122,12 @@ def run_verification_agent(
     }
 
     user_prompt = build_user_prompt(state, gis_context)
+    activity.read_submission(state.get("inputs") or {}, user_prompt)
+    complaint = state.get("complaint") or {}
+    activity.read(
+        "From the Complaint Agent", complaint.get("category_name"), complaint.get("summary")
+    )
+    activity.read("Address", effective_location(state).get("address_text"))
     model_name = model_for_agent(settings, "verification")
     identity = state.get("identity") or {}
     raw_run_id = identity.get("workflow_run_id")
@@ -91,6 +145,7 @@ def run_verification_agent(
         session=session,
         workflow_run_id=workflow_run_id,
         max_retries=settings.llm_max_retries,
+        activity=activity,
     )
 
     updated_control = deepcopy(dict(state.get("control") or {}))
@@ -107,6 +162,7 @@ def run_verification_agent(
         updated_control["errors"] = errors
         return {"verification": None, "control": updated_control}
 
+    activity.decide(*_describe_findings(verified))
     state_output = VerificationStateOutput(
         is_complete=verified.is_complete,
         missing_details=verified.missing_details,

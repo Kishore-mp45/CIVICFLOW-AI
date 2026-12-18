@@ -26,7 +26,7 @@ const STAFF_TOOLS = [
     key: 'pipeline',
     title: '5-Agent AI Pipeline',
     description:
-      'Watch complaints flow sequentially through Complaint, Verification, Prioritization, Department, and Resolution agents with live trace simulation.',
+      'See what each of the five AI agents read, checked and decided for a complaint, and where it went next.',
     to: '/staff/pipeline',
     cta: 'Open 5-agent pipeline',
     icon: GitBranchIcon,

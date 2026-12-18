@@ -20,7 +20,7 @@ export const PIPELINE_STAGES_META = [
     step_number: 3,
     title: '3. Prioritization Agent',
     shortTitle: 'Prioritization Agent',
-    description: 'Scores severity and urgency factors from policy thresholds.',
+    description: 'Rates how serious it is. Fixed rules turn the ratings into a score.',
   },
   {
     agent: 'department',
@@ -47,11 +47,5 @@ export async function listWorkflowRuns(params = {}) {
 /** Fetches the ordered 5-agent sequential trace for a specific complaint. */
 export async function getComplaintWorkflowTrace(complaintId) {
   const { data } = await apiClient.get(`/workflow/complaints/${complaintId}/trace`)
-  return data
-}
-
-/** Runs or simulates the sequential 5-agent pipeline on a complaint for live demonstration. */
-export async function simulateComplaintPipeline(complaintId) {
-  const { data } = await apiClient.post(`/workflow/complaints/${complaintId}/simulate`)
   return data
 }

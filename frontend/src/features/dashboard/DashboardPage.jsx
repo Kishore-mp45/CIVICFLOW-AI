@@ -1,14 +1,5 @@
 import { priorityLabel } from '@/utils/priority'
-import {
-  ActivityIcon,
-  AlertCircleIcon,
-  BarChart3Icon,
-  ClockIcon,
-  FolderKanbanIcon,
-  RefreshCwIcon,
-  ShieldCheckIcon,
-  TableIcon,
-} from 'lucide-react'
+import { AlertCircleIcon, RefreshCwIcon, ShieldCheckIcon, TableIcon } from 'lucide-react'
 import { useEffect, useId, useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import {
@@ -66,25 +57,15 @@ function formatLabel(value) {
     .replace(/^\w/, (c) => c.toUpperCase())
 }
 
-function KpiCard({ title, value, helper, icon: Icon }) {
+function KpiCard({ title, value, helper }) {
   return (
-    <Card className="relative overflow-hidden">
-      <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-signal" />
-      <CardHeader className="pb-2">
-        <div className="flex items-center justify-between gap-2">
-          <CardDescription className="text-sm font-medium text-foreground">{title}</CardDescription>
-          {Icon ? (
-            <span className="rounded-lg bg-accent p-2 text-accent-foreground">
-              <Icon aria-hidden="true" className="size-4" />
-            </span>
-          ) : null}
-        </div>
-      </CardHeader>
-      <CardContent>
-        <p className="font-heading text-4xl font-bold tracking-tight tabular-nums">{value}</p>
-        {helper ? <p className="mt-1 text-xs text-muted-foreground">{helper}</p> : null}
-      </CardContent>
-    </Card>
+    <div className="border-t border-input/60 pt-3">
+      <p className="text-sm font-medium">{title}</p>
+      <p className="mt-2 font-heading text-5xl font-semibold tracking-tight tabular-nums">
+        {value}
+      </p>
+      {helper ? <p className="mt-2 text-sm text-muted-foreground">{helper}</p> : null}
+    </div>
   )
 }
 
@@ -364,25 +345,21 @@ export default function DashboardPage() {
                       ? 'Filtered date window'
                       : 'All recorded complaints in scope'
                   }
-                  icon={FolderKanbanIcon}
                 />
                 <KpiCard
                   title="Open backlog"
                   value={data?.open_backlog ?? 0}
                   helper="Complaints currently awaiting completion"
-                  icon={ActivityIcon}
                 />
                 <KpiCard
                   title="Median assignment time"
                   value={formatHours(data?.median_assignment_hours)}
                   helper="Submission to work order assignment"
-                  icon={ClockIcon}
                 />
                 <KpiCard
                   title="Median resolution time"
                   value={formatHours(data?.median_resolution_hours)}
                   helper="Submission to resolution"
-                  icon={BarChart3Icon}
                 />
               </div>
             )}
@@ -608,18 +585,16 @@ export default function DashboardPage() {
               <Card>
                 <CardContent className="flex flex-col gap-4 pt-6">
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <div className="rounded-xl bg-muted/60 p-4">
-                      <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                    <div className="border-t pt-3">
+                      <p className="text-xs font-medium text-muted-foreground">
                         Total workflow runs
                       </p>
                       <p className="mt-1 font-heading text-3xl font-bold tabular-nums">
                         {ai.total_runs ?? 0}
                       </p>
                     </div>
-                    <div className="rounded-xl bg-muted/60 p-4">
-                      <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                        Human review rate
-                      </p>
+                    <div className="border-t pt-3">
+                      <p className="text-xs font-medium text-muted-foreground">Human review rate</p>
                       <p className="mt-1 font-heading text-3xl font-bold tabular-nums">
                         {formatRate(ai.review_rate)}
                       </p>
@@ -627,8 +602,8 @@ export default function DashboardPage() {
                         Share of runs sent for staff review
                       </p>
                     </div>
-                    <div className="rounded-xl bg-muted/60 p-4">
-                      <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                    <div className="border-t pt-3">
+                      <p className="text-xs font-medium text-muted-foreground">
                         Staff override rate
                       </p>
                       <p className="mt-1 font-heading text-3xl font-bold tabular-nums">
@@ -640,8 +615,8 @@ export default function DashboardPage() {
                         change
                       </p>
                     </div>
-                    <div className="rounded-xl bg-muted/60 p-4">
-                      <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                    <div className="border-t pt-3">
+                      <p className="text-xs font-medium text-muted-foreground">
                         Returned work orders
                       </p>
                       <p className="mt-1 font-heading text-3xl font-bold tabular-nums">

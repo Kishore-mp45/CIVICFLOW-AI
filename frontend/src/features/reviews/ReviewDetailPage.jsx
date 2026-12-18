@@ -34,8 +34,11 @@ import { useFocusFirstError } from '@/hooks/useFocusFirstError'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { cn } from '@/lib/utils'
 import { formatDateTime } from '@/utils/format'
+import { reasonLabel } from '@/utils/reviewReasons'
 import { formatSize } from '@/utils/uploadLimits'
 import { collectErrors, validateRequired } from '@/utils/validation'
+
+import { ExtractionList } from './ExtractionList'
 
 const TONE_CLASSES = {
   neutral: 'bg-tone-neutral text-tone-neutral-foreground',
@@ -60,31 +63,6 @@ const PRIORITY_TONES = {
   critical: 'danger',
 }
 
-const REASON_LABELS = {
-  urgent_hazard: 'Urgent: danger to life',
-  possible_hazard: 'Possible hazard',
-  low_confidence: 'Low AI confidence',
-  poor_evidence: 'Evidence is unclear',
-  other_or_multiple_issues: 'Other or multiple issues',
-  contradiction: 'Contradiction in report',
-  location_problem: 'Check the location',
-  missing_factor: 'Priority information missing',
-  no_or_multiple_departments: 'Confirm department',
-  missing_details: 'Details missing',
-  possible_duplicate: 'Possible duplicate',
-  details_still_missing: 'Details still missing',
-  out_of_jurisdiction: 'Outside jurisdiction',
-  unclear_jurisdiction: 'Unclear jurisdiction',
-  missing_department: 'No matching department',
-  no_department_match: 'No matching department',
-  pilot_approval: 'Pilot approval',
-  agent_failure: 'AI processing failure',
-  work_order_returned: 'Returned work order',
-  primary_complaint_closed: 'Linked primary complaint closed',
-  reopen_requested: 'Reopen requested',
-  multiple_issues: 'Multiple issues',
-}
-
 const DECISION_LABELS = {
   approve: 'Approve',
   edit: 'Edit & Continue',
@@ -93,12 +71,6 @@ const DECISION_LABELS = {
   reject: 'Reject',
   assign_manually: 'Assign Manually',
   decline_reopen: 'Decline Reopen',
-}
-
-const EXTRACTION_LABELS = {
-  image_findings: 'Image findings',
-  transcript: 'Audio transcript',
-  document_text: 'Document text',
 }
 
 function formatCode(code) {
@@ -158,6 +130,7 @@ function buildFallbackStages(agentRuns, agentOutputs, review) {
       output_tokens: run?.output_tokens ?? null,
       output,
       error: run?.error ?? null,
+      activity: run?.activity ?? null,
       created_at: run?.created_at ?? null,
     }
   })
@@ -811,7 +784,6 @@ export default function ReviewDetailPage() {
   } = detail
 
   const hazard = isHazardReview(review)
-  const fileById = new Map(files.map((file) => [file.id, file]))
   const deptById = new Map(availableDepartments.map((dept) => [dept.id, dept.name]))
   const citationById = new Map(citations.map((item) => [item.chunk_id, item]))
 
@@ -914,7 +886,7 @@ export default function ReviewDetailPage() {
                   reasonCode.endsWith('_hazard') ? TONE_CLASSES.danger : TONE_CLASSES.warning
                 }
               >
-                {REASON_LABELS[reasonCode] ?? formatCode(reasonCode)}
+                {reasonLabel(reasonCode)}
               </Badge>
             ))
           ) : (
@@ -1027,7 +999,7 @@ export default function ReviewDetailPage() {
               ) : (
                 <ul className="flex flex-col gap-2">
                   {files.map((file) => (
-                    <li key={file.id} className="rounded-md border p-2.5 text-sm">
+                    <li key={file.id} className="border-t py-2.5 text-sm">
                       <a
                         className="inline-flex items-center gap-2 font-medium text-primary underline underline-offset-4"
                         href={fileUrl(file.id)}
@@ -1056,40 +1028,7 @@ export default function ReviewDetailPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
-            {extractions.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No file extractions recorded.</p>
-            ) : (
-              extractions.map((item) => {
-                const file = fileById.get(item.file_id)
-                return (
-                  <div key={item.id} className="flex flex-col gap-2 rounded-lg border p-3 text-sm">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-medium">
-                        {EXTRACTION_LABELS[item.kind] ?? formatCode(item.kind)}
-                        {file ? ` — ${file.original_name}` : ''}
-                      </span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {item.language ? <Badge variant="outline">{item.language}</Badge> : null}
-                        {(item.quality_flags ?? []).map((flag) => (
-                          <Badge key={flag} className={TONE_CLASSES.warning}>
-                            {formatCode(flag)}
-                          </Badge>
-                        ))}
-                      </div>
-                    </div>
-                    {item.content ? (
-                      <p className="whitespace-pre-wrap text-muted-foreground">{item.content}</p>
-                    ) : null}
-                    {item.data && Object.keys(item.data).length > 0 ? (
-                      <pre className="overflow-x-auto rounded bg-muted/40 p-2 text-xs">
-                        {JSON.stringify(item.data, null, 2)}
-                      </pre>
-                    ) : null}
-                    <p className="text-xs text-muted-foreground">Processor: {item.processor}</p>
-                  </div>
-                )
-              })
-            )}
+            <ExtractionList extractions={extractions} files={files} />
 
             {informationRequests.length > 0 ? (
               <>
@@ -1129,15 +1068,11 @@ export default function ReviewDetailPage() {
             to={`/staff/pipeline?complaintId=${complaint.id}`}
             className="text-sm text-primary underline underline-offset-4"
           >
-            Open interactive pipeline view
+            Open the pipeline view
           </Link>
         </div>
 
-        <AgentPipelineStepper
-          stages={pipelineStages}
-          title="5-Agent Sequential Pipeline Flow"
-          description="Sequential execution trace across Complaint, Verification, Prioritization, Department, and Resolution agents."
-        />
+        <AgentPipelineStepper stages={pipelineStages} />
 
         <div className="grid gap-4 lg:grid-cols-2">
           <Card>
@@ -1259,7 +1194,7 @@ export default function ReviewDetailPage() {
                 ) : (
                   <ul className="mt-2 flex flex-col gap-2">
                     {duplicateCandidates.map((cand) => (
-                      <li key={cand.id} className="rounded-md border p-2.5 text-xs">
+                      <li key={cand.id} className="border-t py-2.5 text-xs">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="font-semibold">
                             {cand.candidate_reference || `Complaint #${cand.candidate_id}`} (ID{' '}
@@ -1340,7 +1275,7 @@ export default function ReviewDetailPage() {
               ) : (
                 <ul className="flex flex-col gap-2">
                   {factorEntries.map(([factorName, factor]) => (
-                    <li key={factorName} className="rounded-md border p-2.5">
+                    <li key={factorName} className="border-t py-2.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-medium">{formatCode(factorName)}</span>
                         <div className="flex flex-wrap items-center gap-1.5 text-xs">

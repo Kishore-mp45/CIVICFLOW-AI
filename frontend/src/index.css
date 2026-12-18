@@ -1,28 +1,27 @@
+/* Hallmark · theme: garden (by request) · redesign: full · app screens and landing
+ * CivicFlow AI design tokens: warm oat paper, deep green ink, one muted olive signal,
+ * Vollkorn headings over Hanken Grotesk, hairlines instead of shadows. Light theme only.
+ */
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
-@import '@fontsource-variable/bricolage-grotesque';
-
-/*
- * CivicFlow AI design tokens.
- * Every text and control pairing below was checked against WCAG 2.1 AA
- * (4.5:1 for text, 3:1 for control borders and focus rings).
- * Light theme only for now; a dark theme needs its own contrast check.
- */
+@import '@fontsource-variable/vollkorn';
+@import '@fontsource-variable/hanken-grotesk';
 
 @theme inline {
   --font-sans:
-    system-ui, -apple-system, 'Segoe UI', 'Noto Sans', 'Noto Sans Devanagari', 'Noto Sans Tamil',
-    'Noto Sans Bengali', 'Noto Sans Telugu', Roboto, sans-serif;
-  --font-heading: 'Bricolage Grotesque Variable', var(--font-sans);
+    'Hanken Grotesk Variable', system-ui, -apple-system, 'Segoe UI', 'Noto Sans',
+    'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Bengali', 'Noto Sans Telugu', Roboto,
+    sans-serif;
+  --font-heading: 'Vollkorn Variable', ui-serif, Georgia, serif;
 
   --color-ink: var(--ink);
   --color-ink-foreground: var(--ink-foreground);
   --color-ink-muted: var(--ink-muted);
   --color-signal: var(--signal);
   --color-signal-foreground: var(--signal-foreground);
-  --shadow-card: 0 1px 2px rgb(11 42 51 / 0.05), 0 10px 28px -18px rgb(11 42 51 / 0.28);
-  --shadow-lift: 0 2px 4px rgb(11 42 51 / 0.06), 0 22px 44px -22px rgb(11 42 51 / 0.38);
+  --shadow-card: 0 0 #0000;
+  --shadow-lift: 0 14px 30px -22px oklch(23% 0.05 152 / 0.35);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -40,10 +39,12 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-saffron: var(--saffron);
+  --color-paper-2: var(--paper-2);
 
   --color-tone-neutral: var(--tone-neutral);
   --color-tone-neutral-foreground: var(--tone-neutral-foreground);
@@ -58,66 +59,75 @@
   --color-tone-danger: var(--tone-danger);
   --color-tone-danger-foreground: var(--tone-danger-foreground);
 
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-xl: 0.625rem;
+  --radius-2xl: 0.625rem;
+  --radius-3xl: 0.75rem;
 }
 
 :root {
-  --radius: 0.75rem;
+  --radius: 0.5rem;
 
-  /* Surfaces and text */
-  --background: #f5f4ef; /* warm paper */
-  --foreground: #12242c; /* ink */
-  --card: #ffffff;
-  --card-foreground: #12242c;
-  --popover: #ffffff;
-  --popover-foreground: #12242c;
-  --muted: #ecebe4;
-  --muted-foreground: #4b5b62;
+  /* Paper and ink */
+  --background: oklch(96.2% 0.018 90);
+  --paper-2: oklch(93% 0.028 92);
+  --foreground: oklch(24% 0.045 152);
+  --card: oklch(98.4% 0.01 92);
+  --card-foreground: oklch(24% 0.045 152);
+  --popover: oklch(98.8% 0.008 92);
+  --popover-foreground: oklch(24% 0.045 152);
+  --muted: oklch(93% 0.026 95);
+  --muted-foreground: oklch(45% 0.032 142);
 
-  /* Brand: deep civic teal */
-  --primary: #0b5d66;
-  --primary-foreground: #ffffff;
-  --primary-hover: #08474e;
-  --secondary: #dbeeec;
-  --secondary-foreground: #083f45;
-  --accent: #dbeeec;
-  --accent-foreground: #083f45;
+  /* One muted olive signal */
+  --primary: oklch(44% 0.1 133);
+  --primary-foreground: oklch(97.5% 0.014 95);
+  --primary-hover: oklch(36% 0.09 135);
+  --secondary: oklch(91% 0.042 122);
+  --secondary-foreground: oklch(30% 0.065 140);
+  --accent: oklch(91% 0.042 122);
+  --accent-foreground: oklch(30% 0.065 140);
 
-  /* Night surfaces: navigation and hero panels */
-  --ink: #0a2730;
-  --ink-foreground: #f4f7f6;
-  --ink-muted: #a9c2c5; /* 7.5:1 on ink */
+  /* Green ink bands */
+  --ink: oklch(25% 0.045 152);
+  --ink-foreground: oklch(95% 0.022 92);
+  --ink-muted: oklch(82% 0.032 125);
 
-  /* Signal amber: wayfinding accent. Only as a fill under ink text, or on ink. */
-  --signal: #f6b23c;
-  --signal-foreground: #2a1a00;
-  --saffron: #8f4a06;
+  /* Pale leaf: the accent on ink, or a fill under ink text */
+  --signal: oklch(86% 0.085 125);
+  --signal-foreground: oklch(24% 0.045 152);
+  --saffron: oklch(50% 0.11 62);
 
-  --destructive: #b42318;
-  --border: #d8d7ce;
-  --input: #7b8a8f; /* 3:1 against white and paper */
-  --ring: #0b5d66;
+  --destructive: oklch(47% 0.165 30);
+  --destructive-foreground: oklch(97.5% 0.014 95);
+  --border: oklch(85% 0.028 105);
+  --input: oklch(60% 0.038 135);
+  --ring: oklch(44% 0.1 133);
 
-  /* One series colour for single-series charts, with recessive grid and ink labels */
-  --chart-1: #0f7c86;
-  --chart-grid: #e2e1d9;
+  /* Charts and the map */
+  --chart-1: oklch(48% 0.105 133);
+  --chart-grid: oklch(87% 0.022 100);
+  --map-critical: oklch(46% 0.17 28);
+  --map-high: oklch(58% 0.135 60);
+  --map-medium: oklch(47% 0.12 250);
+  --map-low: oklch(47% 0.09 150);
+  --map-unset: oklch(55% 0.02 140);
 
   /* Status tones: background and text pairs */
-  --tone-neutral: #e8e8e2;
-  --tone-neutral-foreground: #36444a;
-  --tone-info: #dde9fb;
-  --tone-info-foreground: #0a3c7a;
-  --tone-progress: #d2ecea;
-  --tone-progress-foreground: #08474e;
-  --tone-warning: #fdebc4;
-  --tone-warning-foreground: #6b3d00;
-  --tone-success: #d6efdd;
-  --tone-success-foreground: #0f5132;
-  --tone-danger: #fbdcd8;
-  --tone-danger-foreground: #8e1b12;
+  --tone-neutral: oklch(91% 0.018 100);
+  --tone-neutral-foreground: oklch(34% 0.025 140);
+  --tone-info: oklch(91% 0.035 240);
+  --tone-info-foreground: oklch(34% 0.09 250);
+  --tone-progress: oklch(91% 0.045 185);
+  --tone-progress-foreground: oklch(33% 0.065 190);
+  --tone-warning: oklch(91% 0.07 82);
+  --tone-warning-foreground: oklch(38% 0.085 65);
+  --tone-success: oklch(90% 0.06 140);
+  --tone-success-foreground: oklch(32% 0.085 145);
+  --tone-danger: oklch(91% 0.042 35);
+  --tone-danger-foreground: oklch(38% 0.14 30);
 }
 
 @layer base {
@@ -127,8 +137,10 @@
 
   html {
     font-size: 16px;
-    color-scheme: light; /* native controls and scrollbars match the light theme */
-    -webkit-tap-highlight-color: rgb(11 93 102 / 0.15);
+    color-scheme: light;
+    scrollbar-color: var(--input) var(--paper-2); /* native controls and scrollbars match the light theme */
+    -webkit-tap-highlight-color: oklch(44% 0.1 133 / 0.15);
+    overflow-x: clip;
   }
 
   a,
@@ -146,13 +158,22 @@
 
   body {
     @apply bg-background font-sans text-foreground antialiased;
-    line-height: 1.5;
+    font-variant-numeric: lining-nums;
+    line-height: 1.55;
+    overflow-x: clip;
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--signal) 70%, transparent);
   }
 
   h1,
   h2,
   h3 {
-    @apply font-heading font-semibold tracking-tight text-balance;
+    @apply font-heading font-semibold;
+    text-wrap: balance;
+    letter-spacing: -0.012em;
+    overflow-wrap: break-word;
   }
 
   :focus-visible {
@@ -174,16 +195,8 @@
 
 /* Page titles, without repeating classes on every page. Unlayered, so it wins over utilities. */
 #main-content h1:not([data-hero]) {
-  font-size: clamp(1.65rem, 1.2rem + 1.6vw, 2.25rem);
-  line-height: 1.15;
-}
-
-/* A faint street grid for night panels. Decorative only. */
-.street-grid {
-  background-image:
-    linear-gradient(rgb(255 255 255 / 0.055) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(255 255 255 / 0.055) 1px, transparent 1px);
-  background-size: 44px 44px;
+  font-size: clamp(1.85rem, 1.4rem + 1.4vw, 2.5rem);
+  line-height: 1.08;
 }
 
 #main-content > * {
@@ -240,10 +253,8 @@
 
   .stack-table td::before {
     content: attr(data-label);
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     font-weight: 600;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
     color: var(--muted-foreground);
   }
 }

@@ -875,7 +875,7 @@ erDiagram
 | | `complaint_events` | Public timeline |
 | | `feedback` | Rating and comment; one per complaint |
 | **AI** | `workflow_runs` | Complaint, unique thread ID, graph version, status |
-| | `agent_runs` | Agent, attempt, model, prompt version, duration, outcome, tokens, validated output |
+| | `agent_runs` | Agent, attempt, model, prompt version, duration, outcome, tokens, validated output, what the agent read, checked and decided |
 | | `review_tasks` | Optional workflow run, step, reason, status, decision, edits, reviewer |
 | | `priority_assessments` | Factor values, weights, configuration version, score, level, override and reason |
 | **Work** | `work_orders` | Complaint, optional workflow run, department, status, content, priority, optional target date |

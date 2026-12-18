@@ -50,6 +50,9 @@ test('a complaint goes from submission to a rated, closed complaint', async ({ b
     .getByRole('link', { name: new RegExp(`${reference}|Review`) })
     .first()
     .click()
+  // Staff can open what one agent did before they decide.
+  await staff.getByRole('button', { name: 'What this agent did (Complaint Agent)' }).click()
+  await expect(staff.getByText('Continued to the Verification Agent.')).toBeVisible()
   await staff.getByRole('radio', { name: /^Approve/ }).check()
   await staff.getByRole('button', { name: /^Submit:/ }).click()
 

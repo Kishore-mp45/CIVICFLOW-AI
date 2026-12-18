@@ -131,7 +131,7 @@ Not in place: malware scanning of uploads, and any check that the wording of a g
 
 - **Urgent hazards:** words describing danger to life (live or fallen wires, sparking, gas leak, fire, open manhole, collapse, drowning) in the description or in the Complaint Agent's English summary mark the review `urgent_hazard`, put it first in the queue and alert all staff and Admins in the application. This happens when the worker opens the review, not at submission. The word list is a sample (`PC-07` is still open). No emergency number is shown to citizens, by the owner's choice.
 - **Consent:** the report form shows a privacy notice; the API refuses a complaint without `privacy_consent`, and the audit trail records the notice version. The notice wording is not legally reviewed (`PC-16`).
-- **Retention:** `uv run python scripts/apply_retention.py` lists citizen files of finished complaints older than `FILE_RETENTION_DAYS` (180); `--apply` deletes them and the text read from them. It does not run by itself. Descriptions, completion photos and workflow checkpoints are kept.
+- **Retention:** `uv run python scripts/apply_retention.py` lists citizen files of finished complaints older than `FILE_RETENTION_DAYS` (180); `--apply` deletes them and the text read from them, including in the agents' activity record. It does not run by itself. Descriptions, completion photos and workflow checkpoints are kept.
 - **ChromaDB:** the application only accepts a server on this machine (`CHROMA_HOST`). Also start the server with `--host 127.0.0.1`; the application cannot check that.
 - **Malware scanning:** not implemented, by the owner's choice.
 

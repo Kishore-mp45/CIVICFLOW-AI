@@ -97,6 +97,10 @@ Confirmed by the project owner on 2026-12-17 (safety and privacy):
 - **Emergencies:** urgent hazards alert staff; no emergency number is shown to citizens.
 - **Malware scanning:** not for now.
 
+Confirmed by the project owner on 2026-12-18:
+
+- **Agent activity:** what each agent read, checked and decided, and what came next, is saved in `agent_runs.activity` and shown to staff (`docs/agents.md`, Section 5). The simulated pipeline run is removed.
+
 ### Pending confirmation
 
 Do not choose these silently. When work reaches one, recommend an option and ask. Once decided, record it here.

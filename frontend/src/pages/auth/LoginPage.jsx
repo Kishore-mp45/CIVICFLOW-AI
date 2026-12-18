@@ -7,7 +7,7 @@ import { TextField } from '@/components/common/TextField'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
-import { homePathFor } from '@/auth/roles'
+import { canOpen, homePathFor } from '@/auth/roles'
 import { useAuth } from '@/auth/useAuth'
 import { useFocusFirstError } from '@/hooks/useFocusFirstError'
 import { usePageTitle } from '@/hooks/usePageTitle'
@@ -56,7 +56,8 @@ export default function LoginPage() {
     setSubmitting(true)
     try {
       const user = await login({ email: email.trim(), password })
-      navigate(safeInternalPath(location.state?.from) ?? homePathFor(user.role), { replace: true })
+      const from = safeInternalPath(location.state?.from)
+      navigate(from && canOpen(user.role, from) ? from : homePathFor(user.role), { replace: true })
     } catch (error) {
       const fieldErrors = pickFieldErrors(error, ['email', 'password'])
       setErrors(fieldErrors)

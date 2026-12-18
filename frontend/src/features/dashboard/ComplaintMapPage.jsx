@@ -24,11 +24,19 @@ const TILE_URL =
 const ATTRIBUTION = import.meta.env.VITE_MAP_ATTRIBUTION || '&copy; OpenStreetMap contributors'
 
 const PRIORITY_STYLES = {
-  critical: { label: priorityLabel('critical'), color: '#8e1b12', fillColor: '#b42318' },
-  high: { label: priorityLabel('high'), color: '#6e3f00', fillColor: '#b45309' },
-  medium: { label: priorityLabel('medium'), color: '#0a3c7a', fillColor: '#1d4ed8' },
-  low: { label: priorityLabel('low'), color: '#0a4757', fillColor: '#0e5a6e' },
-  unset: { label: 'Unset', color: '#33434c', fillColor: '#64748b' },
+  critical: {
+    label: priorityLabel('critical'),
+    color: 'var(--map-critical)',
+    fillColor: 'var(--map-critical)',
+  },
+  high: { label: priorityLabel('high'), color: 'var(--map-high)', fillColor: 'var(--map-high)' },
+  medium: {
+    label: priorityLabel('medium'),
+    color: 'var(--map-medium)',
+    fillColor: 'var(--map-medium)',
+  },
+  low: { label: priorityLabel('low'), color: 'var(--map-low)', fillColor: 'var(--map-low)' },
+  unset: { label: 'Unset', color: 'var(--map-unset)', fillColor: 'var(--map-unset)' },
 }
 
 const PRIORITY_OPTIONS = [

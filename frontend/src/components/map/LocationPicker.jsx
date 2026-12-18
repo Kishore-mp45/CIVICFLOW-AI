@@ -280,7 +280,7 @@ export function LocationPicker({ value, onChange, error }) {
             <CircleMarker
               center={toLeaflet(value)}
               radius={10}
-              pathOptions={{ color: '#0b5d66', fillOpacity: 0.7 }}
+              pathOptions={{ color: 'var(--primary)', fillOpacity: 0.7 }}
             />
           ) : null}
         </MapContainer>

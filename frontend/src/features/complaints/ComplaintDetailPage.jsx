@@ -125,7 +125,7 @@ function InformationRequestCard({ complaintId, request, onReplied }) {
       <CardContent className="gap-4">
         <Alert variant="warning" role="region" aria-label="Requested information">
           <AlertDescription>
-            <p className="text-xs font-medium tracking-wide uppercase">Question</p>
+            <p className="text-xs font-medium">Question</p>
             <p className="mt-1 whitespace-pre-wrap">{request.question}</p>
           </AlertDescription>
         </Alert>
@@ -249,23 +249,17 @@ function DuplicatePrimaryCard({ primary }) {
       <CardContent>
         <dl className="grid gap-4 sm:grid-cols-3">
           <div>
-            <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-              Reference
-            </dt>
+            <dt className="text-xs font-medium text-muted-foreground">Reference</dt>
             <dd className="mt-1 font-medium">{primary.reference}</dd>
           </div>
           <div>
-            <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-              Current status
-            </dt>
+            <dt className="text-xs font-medium text-muted-foreground">Current status</dt>
             <dd className="mt-1">
               <StatusBadge status={primary.status} />
             </dd>
           </div>
           <div>
-            <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-              Last updated
-            </dt>
+            <dt className="text-xs font-medium text-muted-foreground">Last updated</dt>
             <dd className="mt-1 text-sm">{formatDateTime(primary.updated_at)}</dd>
           </div>
         </dl>
@@ -387,7 +381,7 @@ export default function ComplaintDetailPage() {
       <div className="grid items-start gap-6 lg:grid-cols-[3fr_2fr]">
         <section
           aria-labelledby="details"
-          className="flex min-w-0 flex-col gap-2 rounded-2xl border bg-card p-5 shadow-card"
+          className="flex min-w-0 flex-col gap-2 rounded-lg border bg-card p-5"
         >
           <h2 id="details" className="text-lg">
             What you reported
@@ -430,7 +424,7 @@ export default function ComplaintDetailPage() {
 
         <section
           aria-labelledby="progress"
-          className="flex flex-col gap-4 rounded-2xl border bg-card p-5 shadow-card"
+          className="flex flex-col gap-4 rounded-lg border bg-card p-5"
         >
           <h2 id="progress" className="text-lg">
             Progress

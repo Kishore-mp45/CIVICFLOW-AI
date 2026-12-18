@@ -176,11 +176,10 @@ All `/reviews/*` endpoints require `Permission.DECIDE_REVIEW_TASKS` (Staff or Ad
 | Request | Notes |
 |---|---|
 | `GET /reviews` | Query: `status` (`open`, `decided`, `cancelled`, `all`; default `open`), `page` (from 1), `page_size` (1 to 100, default 20). Returns `{ items, total, page, page_size }` ordered with `possible_hazard` first, then oldest first |
-| `GET /reviews/{review_id}` | Full review context: `review`, `complaint`, `files`, `extractions`, `agent_runs`, `agent_outputs`, resolved RAG `citations`, `priority_assessment`, `duplicate_candidates`, `nearby_context` (`open` and `closed`), `information_requests`, `available_categories`, and `available_departments` |
+| `GET /reviews/{review_id}` | Full review context: `review`, `complaint`, `files`, `extractions`, `agent_runs` (each with its `activity`), `agent_outputs`, resolved RAG `citations`, `priority_assessment`, `duplicate_candidates`, `nearby_context` (`open` and `closed`), `information_requests`, `available_categories`, and `available_departments` |
 | `POST /reviews/{review_id}/decision` | Body `{ decision, reason?, edits?, primary_complaint_id?, question?, department_id?, work_order_title?, work_order_summary? }` where `decision` is `approve`, `edit`, `reject`, `confirm_duplicate`, `request_information`, `assign_manually`, or `decline_reopen`. Returns `200` `ReviewTaskOut`; `409 already_decided` if not open; `422 validation_error` on invalid inputs/edits |
 | `GET /workflow/runs` | Staff, Officer (department-scoped), or Admin (`VIEW_AI_OUTPUT`). Lists recent workflow runs with completed agent count (`0..5`). |
-| `GET /workflow/complaints/{complaint_id}/trace` | Staff, Officer (department-scoped), or Admin (`VIEW_AI_OUTPUT`). Ordered 5-stage sequential trace (`complaint`, `verification`, `prioritization`, `department`, `resolution`) with status, timing, tokens, and outputs. |
-| `POST /workflow/complaints/{complaint_id}/simulate` | Staff or Admin (`DECIDE_REVIEW_TASKS`). Runs a synthetic sequential 5-agent pass for demo/inspection without external LLM keys. |
+| `GET /workflow/complaints/{complaint_id}/trace` | Staff, Officer (department-scoped), or Admin (`VIEW_AI_OUTPUT`). Ordered 5-stage sequential trace (`complaint`, `verification`, `prioritization`, `department`, `resolution`) with status, timing, tokens, outputs, and `activity` (`read`, `checked`, `decided`, `next`; `null` for runs from before it was recorded). |
 
 ## GIS and geocoding
 
@@ -239,4 +238,3 @@ All `/geo/*` endpoints require an authenticated session.
 - `GET /analytics/dashboard`, `/geo/complaints`, `/admin/audit`: `date_from` and `date_to` are dates (`YYYY-MM-DD`), both included.
 - `GET /admin/audit`: also `complaint_reference` and `actor_email` (part of an address).
 - `GET /geo/complaints`: the response has `truncated`.
-- `POST /workflow/complaints/{id}/simulate`: development only; returns a preview with `simulated: true` and saves nothing.

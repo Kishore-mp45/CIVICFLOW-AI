@@ -8,6 +8,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app.agents.activity import AgentActivity, describe_passages
 from app.agents.base import (
     check_figures,
     evidence_texts,
@@ -145,8 +146,10 @@ def run_department_agent(
     session: Session,
     settings: Settings,
     llm_client: LLMClientAPI,
+    activity: AgentActivity | None = None,
 ) -> dict[str, Any]:
     """Run the Department Agent and return ``{"department": ..., "control": ...}``."""
+    activity = activity or AgentActivity()
     updated_control: dict[str, Any] = deepcopy(dict(state.get("control") or {}))
     updated_control["current_step"] = "department"
     review_reasons = list(updated_control.get("review_reasons") or [])
@@ -174,18 +177,25 @@ def run_department_agent(
         area_id=area_id,
     )
     candidate_dicts = [{"id": dept_id, "name": dept_name} for dept_id, dept_name in candidates]
+    activity.check(
+        "Departments responsible for this category and area",
+        f"{len(candidates)} found: {', '.join(name for _, name in candidates)}."
+        if candidates
+        else "None.",
+    )
 
     if not candidates:
         if "no_department_match" not in review_reasons:
             review_reasons.append("no_department_match")
+        no_match = (
+            "No active department responsibility matches the effective category and jurisdiction."
+        )
+        activity.decide("No department", no_match)
         return {
             "department": {
                 "department_id": None,
                 "department_name": None,
-                "reason": (
-                    "No active department responsibility matches the effective category "
-                    "and jurisdiction."
-                ),
+                "reason": no_match,
                 "cited_chunk_ids": [],
                 "citations": [],
                 "confidence": 0.0,
@@ -230,6 +240,7 @@ def run_department_agent(
         query=rag_query,
         settings=settings,
     )
+    activity.check("Municipal policies", describe_passages(passages, retrieval_error))
 
     user_prompt = build_user_prompt(
         candidates=candidates,
@@ -239,6 +250,8 @@ def run_department_agent(
         policy_passages=passages,
         retrieval_note=retrieval_error,
     )
+    activity.read("From the Complaint Agent", category_name, complaint_summary)
+    activity.read("Area and address", jurisdiction_summary)
 
     candidate_names = {dept_id: dept_name for dept_id, dept_name in candidates}
     forced_department_id = candidates[0][0] if len(candidates) == 1 else None
@@ -263,6 +276,7 @@ def run_department_agent(
         session=session,
         workflow_run_id=workflow_run_id,
         max_retries=settings.llm_max_retries,
+        activity=activity,
     )
 
     if validated is None:
@@ -291,12 +305,14 @@ def run_department_agent(
     selected_id = validated.department_id
     selected_name = candidate_names.get(selected_id) if selected_id is not None else None
     cited_ids = list(validated.cited_chunk_ids)
+    reason = validated.reason + policy_evidence_note(bool(cited_ids), retrieval_error)
+    activity.decide(selected_name or "No department", reason)
 
     return {
         "department": {
             "department_id": selected_id,
             "department_name": selected_name,
-            "reason": validated.reason + policy_evidence_note(bool(cited_ids), retrieval_error),
+            "reason": reason,
             "cited_chunk_ids": cited_ids,
             "citations": _citation_metadata(cited_ids, passages),
             "confidence": validated.confidence,

@@ -15,7 +15,7 @@ import { VoiceRecorder } from '@/features/complaints/VoiceRecorder'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { MAX_DESCRIPTION, UPLOAD_LIMITS, checkFiles, kindOf } from '@/utils/uploadLimits'
 
-const SECTION = 'flex flex-col gap-5 rounded-2xl border bg-card p-5 shadow-card sm:p-6'
+const SECTION = 'flex flex-col gap-5 rounded-lg border bg-card p-5 sm:p-6'
 const { image, audio, document: paper } = UPLOAD_LIMITS
 
 const ATTACHMENTS = [

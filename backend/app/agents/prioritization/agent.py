@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from copy import deepcopy
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app.agents.activity import AgentActivity
 from app.agents.base import run_agent_with_retry
 from app.agents.prioritization.prompt import PROMPT_VERSION, SYSTEM_PROMPT, build_user_prompt
 from app.agents.prioritization.schema import PrioritizationLLMOutput
@@ -23,9 +25,9 @@ from app.core.config import Settings
 from app.llm.client import LLMClientAPI, model_for_agent
 from app.schemas.configuration import ScoringConfig
 from app.services import configuration, scoring
-from app.services.scoring import FactorRatingInput
+from app.services.scoring import FactorRatingInput, ScoringResult
 from app.support.gis.coordinates import GeoPoint
-from app.support.gis.places import find_places, rate_places
+from app.support.gis.places import SEARCH_RADIUS_M, find_places, rate_places
 from app.workflow.state import (
     WorkflowState,
     effective_category_id,
@@ -137,27 +139,73 @@ def _normalize_llm_factor_ratings(
 
 
 _RATING_RANK = {"none": 0, "low": 1, "medium": 2, "high": 3}
+_LEVEL_NAMES = {
+    "critical": "P0 Critical",
+    "high": "P1 High",
+    "medium": "P2 Medium",
+    "low": "P3 Low",
+}
+_MEASURED_LABELS = {
+    "report_count": "Other reports of the same problem",
+    "recurrence": "Fixed here before",
+    "sensitive_place_nearby": "Sensitive places list",
+}
+
+
+def _words(factor_name: str) -> str:
+    return factor_name.replace("_", " ")
+
+
+def _describe_score(result: ScoringResult) -> tuple[str, str]:
+    """The result and the reason. The model only rates; `services/scoring.py` sets the score."""
+    rated = [
+        f"{_words(name)} {factor['rating'] or factor['value']}"
+        for name, factor in result.factors.items()
+        if factor["value"] is not None
+    ]
+    unknown = [_words(name) for name in result.missing_factors]
+    still_needed = f"Not known: {', '.join(unknown)}." if unknown else ""
+    if not result.has_value:
+        return "No score, because nothing could be rated", still_needed
+    score = int(result.score + Decimal("0.5"))  # halves round up, as the web pages do
+    level = f"{_LEVEL_NAMES[result.level]} priority, {score} out of 100"
+    return (
+        f"Provisional: {level}" if unknown else level,
+        f"Fixed rules worked out the score from these ratings: {', '.join(rated)}.\n{still_needed}",
+    )
 
 
 def _add_map_places(
-    ratings: dict[str, FactorRatingInput], state: WorkflowState, settings: Settings
+    ratings: dict[str, FactorRatingInput],
+    state: WorkflowState,
+    settings: Settings,
+    activity: AgentActivity,
 ) -> None:
     """Raise `location_sensitivity` to what the map shows is nearby (never lower it)."""
+    label = f"Places within {SEARCH_RADIUS_M} m on the map"
     location = effective_location(state)
     latitude, longitude = location.get("latitude"), location.get("longitude")
     if latitude is None or longitude is None:
+        activity.check(label, "Not searched, because the location is missing.")
         return
     found = find_places(settings, GeoPoint(latitude=float(latitude), longitude=float(longitude)))
     if found is None:
+        activity.check(label, "Not known, because the map service is off or did not answer.")
         return
     mapped = rate_places(found)
+    nearest = ", ".join(
+        f"{p.name or p.kind.replace('_', ' ')} ({p.distance_m:.0f} m)" for p in found[:3]
+    )
+    activity.check(
+        label,
+        f"{len(found)} found. Nearest: {nearest}."
+        if found
+        else "No school, hospital, bus stop or market.",
+    )
     current = ratings.get("location_sensitivity")
     said = current.rating if current is not None else None
     if said is not None and _RATING_RANK.get(said, 0) >= _RATING_RANK[mapped]:
         return
-    nearest = ", ".join(
-        f"{p.name or p.kind.replace('_', ' ')} ({p.distance_m:.0f} m)" for p in found[:3]
-    )
     ratings["location_sensitivity"] = FactorRatingInput(
         rating=mapped,
         reason=(
@@ -175,6 +223,7 @@ def run_prioritization_agent(
     settings: Settings,
     llm_client: LLMClientAPI,
     sensitive_place_lookup: SensitivePlaceLookup | None = None,
+    activity: AgentActivity | None = None,
 ) -> dict[str, Any]:
     """Run the Prioritization Agent and deterministic Python scoring (P8-T08).
 
@@ -183,6 +232,7 @@ def run_prioritization_agent(
     computes the score and level via ``services/scoring.py``, and persists ``PriorityAssessment``
     when ``workflow_run_id`` is present and no required factor is missing.
     """
+    activity = activity or AgentActivity()
     identity = state.get("identity") or {}
     raw_complaint_id = identity.get("complaint_id")
     raw_workflow_run_id = identity.get("workflow_run_id")
@@ -197,6 +247,8 @@ def run_prioritization_agent(
         for name, weight in scoring_config.factor_weights.items()
         if weight > 0 and name not in MEASURABLE_FACTORS
     ]
+    weighted = sum(weight > 0 for weight in scoring_config.factor_weights.values())
+    activity.check("Scoring rules", f"Version {config_version.version}, with {weighted} factors.")
 
     updated_control = deepcopy(dict(state.get("control") or {}))
     updated_control["current_step"] = "prioritization"
@@ -206,6 +258,7 @@ def run_prioritization_agent(
         complaint_section = state.get("complaint") or {}
         verification_section = state.get("verification") or {}
         location = effective_location(state)
+        verification_notes = _format_verification_notes(verification_section)
 
         user_content = build_user_prompt(
             qualitative_factors=qualitative_factors,
@@ -222,8 +275,18 @@ def run_prioritization_agent(
             details=_as_str_list(complaint_section.get("details")),
             evidence_findings=_extract_evidence_findings(state),
             location_summary=_format_location_summary(location),
-            verification_notes=_format_verification_notes(verification_section),
+            verification_notes=verification_notes,
         )
+        activity.read_submission(inputs_section, user_content)
+        activity.read(
+            "From the Complaint Agent",
+            complaint_section.get("category_name"),
+            complaint_section.get("summary"),
+            *_as_str_list(complaint_section.get("details")),
+            *_as_str_list(complaint_section.get("hazard_indicators")),
+        )
+        activity.read("From the Verification Agent", verification_notes)
+        activity.read("Address", location.get("address_text"))
 
         def _require_every_factor(output: PrioritizationLLMOutput) -> PrioritizationLLMOutput:
             rated = _normalize_llm_factor_ratings(output, qualitative_factors)
@@ -251,6 +314,7 @@ def run_prioritization_agent(
             session=session,
             workflow_run_id=workflow_run_id,
             max_retries=settings.llm_max_retries,
+            activity=activity,
         )
         if llm_output is None:
             errors = list(updated_control.get("errors") or [])
@@ -275,13 +339,15 @@ def run_prioritization_agent(
                 unavailable=True,
             )
     if "location_sensitivity" in qualitative_factors:
-        _add_map_places(llm_ratings, state, settings)
+        _add_map_places(llm_ratings, state, settings, activity)
     measurable_ratings = gather_measurable_factors(
         session,
         state,
         scoring_config,
         sensitive_place_lookup=sensitive_place_lookup,
     )
+    for name, item in measurable_ratings.items():
+        activity.check(_MEASURED_LABELS[name], item.reason)
 
     # Combine fresh LLM qualitative ratings + fresh measurable factors, then apply any staff
     # edits from state["decisions"] via effective_factor_ratings() without mutating `state`.
@@ -309,6 +375,7 @@ def run_prioritization_agent(
         config_version.id,
         factor_inputs,
     )
+    activity.decide(*_describe_score(scoring_result))
 
     if complaint_id is not None and workflow_run_id is not None:
         persist_priority_assessment(

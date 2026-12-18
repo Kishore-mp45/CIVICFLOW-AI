@@ -8,6 +8,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app.agents.activity import AgentActivity, counted, describe_passages
 from app.agents.base import (
     check_figures,
     evidence_texts,
@@ -130,12 +131,14 @@ def run_resolution_agent(
     session: Session,
     settings: Settings,
     llm_client: LLMClientAPI,
+    activity: AgentActivity | None = None,
 ) -> dict[str, Any]:
     """Draft a work order with RAG-grounded citations and AI-suggested action labels.
 
     Never changes complaint status, never creates a ``WorkOrder`` row, and never
     allows unretrieved ``cited_chunk_ids`` (AC-08) or unlabelled actions (BR-07).
     """
+    activity = activity or AgentActivity()
     identity = state.get("identity") or {}
     inputs = state.get("inputs") or {}
     complaint_section = state.get("complaint") or {}
@@ -221,6 +224,7 @@ def run_resolution_agent(
     passages_by_id: dict[int, Mapping[str, Any]] = {
         int(passage["chunk_id"]): passage for passage in passages
     }
+    activity.check("Municipal procedures", describe_passages(passages, retrieval_error))
 
     user_content = build_user_prompt(
         complaint_reference=complaint_reference,
@@ -238,6 +242,23 @@ def run_resolution_agent(
         sop_passages=passages,
         retrieval_error=retrieval_error,
     )
+    activity.read(
+        "From the Complaint Agent", complaint_summary, *complaint_details, *hazard_indicators
+    )
+    activity.read(
+        "Settled in the earlier steps",
+        *(
+            f"{name}: {value}"
+            for name, value in (
+                ("Category", category_name),
+                ("Priority Level", priority_level),
+                ("Assigned Department", department_name),
+                ("Confirmed Jurisdiction Area", area_name),
+            )
+            if value
+        ),
+    )
+    activity.read("Address", address_text)
 
     def _validate_resolution(output: ResolutionAgentOutput) -> ResolutionAgentOutput:
         unretrieved = [cid for cid in output.cited_chunk_ids if cid not in retrieved_chunk_ids]
@@ -291,6 +312,7 @@ def run_resolution_agent(
         session=session,
         workflow_run_id=workflow_run_id,
         max_retries=settings.llm_max_retries,
+        activity=activity,
     )
 
     if validated is None:
@@ -308,10 +330,15 @@ def run_resolution_agent(
         }
 
     citations = [_build_citation_record(passages_by_id[cid]) for cid in validated.cited_chunk_ids]
+    policy_note = policy_evidence_note(bool(validated.cited_chunk_ids), retrieval_error)
+    cited = f", citing {counted(len(citations), 'policy passage')}" if citations else ""
+    activity.decide(
+        f"Work order: {validated.title}",
+        f"{counted(len(validated.recommended_actions), 'suggested action')}{cited}.{policy_note}",
+    )
     work_order_draft: dict[str, Any] = {
         "title": validated.title,
-        "summary": validated.summary
-        + policy_evidence_note(bool(validated.cited_chunk_ids), retrieval_error),
+        "summary": validated.summary + policy_note,
         "recommended_actions": [
             {
                 "action": item.action,

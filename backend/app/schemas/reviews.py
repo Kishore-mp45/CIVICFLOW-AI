@@ -7,6 +7,8 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.workflow import AgentActivityOut
+
 
 class ReviewCategoryRef(BaseModel):
     id: int
@@ -123,6 +125,7 @@ class ReviewAgentRunOut(BaseModel):
     output_tokens: int | None
     output: dict[str, Any] | None
     error: str | None
+    activity: AgentActivityOut | None
     created_at: datetime
 
 

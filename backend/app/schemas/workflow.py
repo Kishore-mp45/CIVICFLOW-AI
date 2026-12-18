@@ -1,4 +1,4 @@
-"""Pydantic schemas for the 5-agent sequential workflow trace and demo APIs."""
+"""Pydantic schemas for the 5-agent sequential workflow trace."""
 
 from __future__ import annotations
 
@@ -24,6 +24,44 @@ StageStatusLiteral = Literal[
 ]
 
 
+class ActivityRead(BaseModel):
+    """Something the agent was given, masked and shortened."""
+
+    label: str
+    text: str
+    # Set when the text came from an uploaded file, so it can be removed with that file.
+    file_id: int | None = None
+
+
+class ActivityCheck(BaseModel):
+    """One lookup the agent ran, and what came back."""
+
+    label: str
+    result: str
+
+
+class ActivityDecision(BaseModel):
+    result: str
+    reason: str | None = None
+
+
+class ActivityNext(BaseModel):
+    """Where the routing rules sent the complaint after this agent."""
+
+    action: Literal["continue", "request_info", "review", "create_work_order"]
+    reasons: list[str] = Field(default_factory=list)
+    detail: str | None = None
+
+
+class AgentActivityOut(BaseModel):
+    """What one agent did for one complaint."""
+
+    read: list[ActivityRead] = Field(default_factory=list)
+    checked: list[ActivityCheck] = Field(default_factory=list)
+    decided: ActivityDecision | None = None
+    next: ActivityNext | None = None
+
+
 class AgentStageOut(BaseModel):
     """Single stage in the ordered 5-agent sequential workflow trace."""
 
@@ -40,6 +78,8 @@ class AgentStageOut(BaseModel):
     output_tokens: int | None = None
     output: dict[str, Any] | None = None
     error: str | None = None
+    # Empty for runs from before the steps were recorded.
+    activity: AgentActivityOut | None = None
     created_at: datetime | None = None
 
 
@@ -76,6 +116,3 @@ class ComplaintPipelineTraceOut(BaseModel):
     priority_score: float | None = None
     priority_level: str | None = None
     review_reasons: list[str] = Field(default_factory=list)
-    # True for a development preview: nothing in it came from a model and nothing was saved.
-    simulated: bool = False
-    can_simulate: bool = False

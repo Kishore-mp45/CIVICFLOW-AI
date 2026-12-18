@@ -6,7 +6,7 @@ import inspect
 import re
 import time
 from collections.abc import Callable
-from typing import Any, TypeVar
+from typing import TYPE_CHECKING, Any, TypeVar
 
 from pydantic import BaseModel, ValidationError
 from sqlalchemy.orm import Session
@@ -19,6 +19,9 @@ from app.llm.client import (
     LLMError,
     LLMResult,
 )
+
+if TYPE_CHECKING:
+    from app.agents.activity import AgentActivity
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -208,12 +211,14 @@ def run_agent_with_retry(
     session: Session | None = None,
     workflow_run_id: int | None = None,
     max_retries: int = 2,
+    activity: AgentActivity | None = None,
 ) -> tuple[T | None, str | None]:
     """Run an agent structured call with schema/domain validation, retries, and ``AgentRun`` logs.
 
     Attempts the call up to ``1 + max_retries`` times. Validation failures and retryable LLM
     errors are retried; non-retryable LLM errors (such as invalid credentials) stop at once.
-    Every attempt writes an ``AgentRun`` row when ``session`` and ``workflow_run_id`` are given.
+    Every attempt writes an ``AgentRun`` row when ``session`` and ``workflow_run_id`` are given,
+    and ``activity`` is tied to the row of the last one.
     """
     if agent not in AGENT_NAMES:
         raise ValueError(f"Unknown agent {agent!r}; expected one of {AGENT_NAMES}.")
@@ -293,6 +298,7 @@ def run_agent_with_retry(
                 output_tokens=output_tokens,
                 output=None,
                 error=last_error,
+                activity=activity,
             )
             # Tell the model what was wrong. The message can quote its own output, so fence it.
             correction = (
@@ -315,6 +321,7 @@ def run_agent_with_retry(
                 output_tokens=output_tokens,
                 output=None,
                 error=last_error,
+                activity=activity,
             )
             if not exc.retryable:
                 return None, last_error
@@ -334,6 +341,7 @@ def run_agent_with_retry(
                 output_tokens=output_tokens,
                 output=None,
                 error=last_error,
+                activity=activity,
             )
             continue
 
@@ -350,6 +358,7 @@ def run_agent_with_retry(
             output_tokens=output_tokens,
             output=validated.model_dump(mode="json"),
             error=None,
+            activity=activity,
         )
         return validated, None
 
@@ -395,6 +404,7 @@ def _record_agent_run(
     output_tokens: int | None,
     output: dict[str, Any] | None,
     error: str | None,
+    activity: AgentActivity | None,
 ) -> None:
     if session is None or workflow_run_id is None:
         return
@@ -413,3 +423,5 @@ def _record_agent_run(
     )
     session.add(row)
     session.flush()
+    if activity is not None:
+        activity.run = row

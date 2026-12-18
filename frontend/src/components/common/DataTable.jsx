@@ -31,7 +31,7 @@ export function DataTable({
   }
 
   return (
-    <div className="stack-table overflow-hidden rounded-2xl border bg-card shadow-card">
+    <div className="stack-table overflow-hidden rounded-lg border bg-card">
       <Table role="table" aria-busy={loading}>
         <TableCaption className="sr-only">{caption}</TableCaption>
         <TableHeader role="rowgroup">

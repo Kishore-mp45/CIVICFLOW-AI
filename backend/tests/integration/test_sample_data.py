@@ -180,7 +180,7 @@ class TestDatabaseReport:
         assert report.database.endswith("_test")
         assert report.postgis_version and report.postgis_version.startswith("3.")
         assert report.can_create_tables is True
-        assert report.migration_revision == "0006"
+        assert report.migration_revision == "0007"
         assert report.problems == []
 
     def test_changes_nothing(self, engine) -> None:

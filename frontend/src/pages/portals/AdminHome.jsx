@@ -52,7 +52,7 @@ const ADMIN_TOOLS = [
     key: 'pipeline',
     title: '5-Agent AI Pipeline',
     description:
-      'Inspect and simulate the sequential 5-agent AI workflow across Complaint, Verification, Prioritization, Department, and Resolution stages.',
+      'See what each of the five AI agents read, checked and decided for a complaint, and where it went next.',
     to: '/admin/pipeline',
     cta: 'Open 5-agent pipeline',
     icon: GitBranchIcon,

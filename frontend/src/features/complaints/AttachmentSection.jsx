@@ -31,7 +31,7 @@ export function AttachmentSection({
 }) {
   const inputRef = useRef(null)
   return (
-    <div className="flex flex-col gap-5 rounded-2xl border bg-card p-5 shadow-card sm:p-6">
+    <div className="flex flex-col gap-5 rounded-lg border bg-card p-5 sm:p-6">
       <h2 className="text-lg">{title}</h2>
       <Field data-invalid={error ? true : undefined}>
         <FieldLabel htmlFor={id}>{label}</FieldLabel>
@@ -60,10 +60,7 @@ export function AttachmentSection({
         {files.length > 0 ? (
           <ul className="flex flex-col gap-2">
             {files.map((file, index) => (
-              <li
-                key={`${file.name}-${index}`}
-                className="flex flex-col gap-1 rounded-md border bg-card px-3 py-1"
-              >
+              <li key={`${file.name}-${index}`} className="flex flex-col gap-1 border-t px-1 py-1">
                 <div className="flex items-center justify-between gap-2">
                   <span className="min-w-0 truncate">
                     {file.name}{' '}

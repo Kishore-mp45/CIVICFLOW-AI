@@ -32,7 +32,7 @@ Implemented in `backend/app/services/review.py` and exposed at `/api/v1/reviews`
   - `review`: serialized `ReviewTask` (`is_hazard` flag included).
   - `complaint`: summary, category, suggested category, coordinates, jurisdiction area, priority, and `primary_complaint_id`.
   - `files` and `extractions`: uploaded media metadata and multimodal findings/transcripts/document text.
-  - `agent_runs` and `agent_outputs`: per-attempt execution metadata (`outcome`, `model`, tokens, latency, errors) and validated agent outputs.
+  - `agent_runs` and `agent_outputs`: per-attempt execution metadata (`outcome`, `model`, tokens, latency, errors), each agent's `activity`, and validated agent outputs.
   - `citations`: resolved `PolicyChunk` + `PolicyVersion` + `PolicyDocument` records for chunks cited by Department/Resolution agents.
   - `priority_assessment`: current `PriorityAssessment` with factor breakdown, score, level, and any staff override.
   - `duplicate_candidates` and `nearby_context`: candidate comparisons plus live open and closed nearby complaints (`search_nearby_complaints`).

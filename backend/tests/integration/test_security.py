@@ -59,7 +59,6 @@ RULES: dict[str, str] = {
     "GET /analytics/dashboard": INTERNAL,
     "GET /workflow/runs": INTERNAL,
     "GET /workflow/complaints/{}/trace": INTERNAL,
-    "POST /workflow/complaints/{}/simulate": DECIDERS,
     "GET /work-orders": INTERNAL,
     "GET /work-orders/{}": INTERNAL,
     "POST /work-orders/{}/notes": INTERNAL,

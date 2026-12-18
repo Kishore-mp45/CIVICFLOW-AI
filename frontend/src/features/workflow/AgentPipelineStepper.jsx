@@ -1,68 +1,30 @@
-import { priorityLabel } from '@/utils/priority'
-import {
-  ArrowDownIcon,
-  ArrowRightIcon,
-  BotIcon,
-  CheckCircle2Icon,
-  ChevronDownIcon,
-  ChevronUpIcon,
-  CircleAlertIcon,
-  CircleDashedIcon,
-  ClockIcon,
-  CpuIcon,
-  PauseCircleIcon,
-} from 'lucide-react'
-import { Fragment, useState } from 'react'
+import { ChevronDownIcon } from 'lucide-react'
+import { useId, useState } from 'react'
 
 import { PIPELINE_STAGES_META } from '@/api/workflow'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Spinner } from '@/components/ui/spinner'
 import { cn } from '@/lib/utils'
+import { formatDateTime } from '@/utils/format'
+import { priorityLabel } from '@/utils/priority'
+import { reasonLabel } from '@/utils/reviewReasons'
+import { TONE_CLASSES } from '@/utils/tones'
 
-const STATUS_CONFIG = {
-  completed: {
-    label: 'Completed',
-    badgeClass: 'bg-tone-success text-tone-success-foreground',
-    cardClass: 'border-tone-success-foreground/25 bg-card',
-    iconBgClass: 'bg-tone-success text-tone-success-foreground',
-    connectorClass: 'text-tone-success-foreground',
-    Icon: CheckCircle2Icon,
-  },
-  running: {
-    label: 'Running',
-    badgeClass: 'bg-tone-progress text-tone-progress-foreground',
-    cardClass: 'border-primary ring-2 ring-primary/25 bg-secondary/20',
-    iconBgClass: 'bg-tone-progress text-tone-progress-foreground',
-    connectorClass: 'text-primary',
-    Icon: null,
-  },
+const STATUSES = {
+  completed: { label: 'Completed', tone: 'success' },
+  running: { label: 'Running', tone: 'progress', note: 'Working on this complaint now.' },
   waiting: {
     label: 'Waiting',
-    badgeClass: 'bg-tone-warning text-tone-warning-foreground',
-    cardClass: 'border-tone-warning-foreground/30 bg-card',
-    iconBgClass: 'bg-tone-warning text-tone-warning-foreground',
-    connectorClass: 'text-tone-warning-foreground',
-    Icon: PauseCircleIcon,
+    tone: 'warning',
+    note: 'Starts after the staff review or the citizen’s reply.',
   },
-  failed: {
-    label: 'Failed',
-    badgeClass: 'bg-tone-danger text-tone-danger-foreground',
-    cardClass: 'border-destructive/50 bg-card',
-    iconBgClass: 'bg-tone-danger text-tone-danger-foreground',
-    connectorClass: 'text-destructive',
-    Icon: CircleAlertIcon,
-  },
-  pending: {
-    label: 'Pending',
-    badgeClass: 'bg-tone-neutral text-tone-neutral-foreground',
-    cardClass: 'border-border bg-muted/20 opacity-85',
-    iconBgClass: 'bg-tone-neutral text-tone-neutral-foreground',
-    connectorClass: 'text-muted-foreground/50',
-    Icon: CircleDashedIcon,
-  },
+  failed: { label: 'Failed', tone: 'danger' },
+  pending: { label: 'Not run', tone: 'neutral', note: 'Has not worked on this complaint.' },
 }
+
+// Texts longer than this start shortened, so three agents reading one letter stay readable.
+const SHORT_TEXT_CHARS = 240
 
 function formatCode(value) {
   if (!value) return ''
@@ -76,69 +38,89 @@ function formatConfidence(value) {
   return `${Math.round(value * 100)}%`
 }
 
-function formatTokens(inputTokens, outputTokens) {
-  const hasIn = typeof inputTokens === 'number'
-  const hasOut = typeof outputTokens === 'number'
-  if (!hasIn && !hasOut) return null
-  if (hasIn && hasOut) return `${inputTokens} in / ${outputTokens} out`
-  return `${hasIn ? inputTokens : outputTokens} tok`
+/** Where the rules sent the complaint after an agent: a sentence, and a note if there is one. */
+function describeNext({ action, reasons = [], detail }, stepNumber) {
+  const note = detail ? detail[0].toUpperCase() + detail.slice(1) : null
+  if (action === 'request_info') return ['Paused to ask the citizen a question.', note]
+  if (action === 'review') {
+    const why = reasons.map(reasonLabel).join(', ')
+    return [why ? `Sent to staff for review: ${why}.` : 'Sent to staff for review.', note]
+  }
+  if (action === 'create_work_order') return ['Went on to create the work order.', null]
+  const following = PIPELINE_STAGES_META[stepNumber] // steps are numbered from one
+  return [following ? `Continued to the ${following.shortTitle}.` : 'Continued.', null]
 }
 
-function resolveDisplayStage(meta, rawStage, animatedStep) {
-  const base = {
-    agent: meta.agent,
-    step_number: meta.step_number,
-    title: rawStage?.title || meta.title,
-    description: rawStage?.description || meta.description,
-    status: rawStage?.status || 'pending',
-    attempt: rawStage?.attempt ?? null,
-    model: rawStage?.model ?? null,
-    prompt_version: rawStage?.prompt_version ?? null,
-    duration_ms: rawStage?.duration_ms ?? null,
-    input_tokens: rawStage?.input_tokens ?? null,
-    output_tokens: rawStage?.output_tokens ?? null,
-    output: rawStage?.output ?? null,
-    error: rawStage?.error ?? null,
-    created_at: rawStage?.created_at ?? null,
+function LongText({ text }) {
+  const [full, setFull] = useState(false)
+  if (text.length <= SHORT_TEXT_CHARS) {
+    return <p className="break-words whitespace-pre-line">{text}</p>
   }
+  return (
+    <p className="break-words whitespace-pre-line">
+      {full ? text : `${text.slice(0, SHORT_TEXT_CHARS).replace(/\s+\S*$/, '')}…`}{' '}
+      <button
+        type="button"
+        aria-expanded={full}
+        onClick={() => setFull(!full)}
+        className="text-primary underline underline-offset-4"
+      >
+        {full ? 'Show less' : 'Show more'}
+      </button>
+    </p>
+  )
+}
 
-  if (typeof animatedStep === 'number' && animatedStep >= 1 && animatedStep <= 5) {
-    if (meta.step_number === animatedStep) {
-      return {
-        ...base,
-        status: 'running',
-        output: null,
-        error: null,
-      }
-    }
-    if (meta.step_number > animatedStep) {
-      return {
-        ...base,
-        status: 'pending',
-        model: null,
-        duration_ms: null,
-        input_tokens: null,
-        output_tokens: null,
-        output: null,
-        error: null,
-      }
-    }
-    if (meta.step_number < animatedStep && base.status === 'pending') {
-      return {
-        ...base,
-        status: 'completed',
-      }
-    }
-  }
+function Row({ label, children }) {
+  return (
+    <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-4 border-t py-3">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="flex max-w-[68ch] flex-col gap-2.5">{children}</dd>
+    </div>
+  )
+}
 
-  return base
+/** What one agent did: what it read and checked, what it decided, and what happened next. */
+function ActivityRecord({ activity, stepNumber }) {
+  const { read = [], checked = [], decided, next } = activity
+  const [nextStep, nextNote] = next ? describeNext(next, stepNumber) : ['Not recorded.', null]
+  return (
+    <dl className="text-sm">
+      <Row label="Read">
+        {read.length === 0 ? <p>Nothing.</p> : null}
+        {read.map((item, index) => (
+          <div key={index}>
+            <p className="font-semibold">{item.label}</p>
+            <LongText text={item.text} />
+          </div>
+        ))}
+      </Row>
+      <Row label="Checked">
+        {checked.length === 0 ? <p>Nothing.</p> : null}
+        {checked.map((item, index) => (
+          <div key={index}>
+            <p className="font-semibold">{item.label}</p>
+            <p className="break-words">{item.result}</p>
+          </div>
+        ))}
+      </Row>
+      <Row label="Decided">
+        <div>
+          <p className="font-semibold">{decided?.result ?? 'Not recorded.'}</p>
+          {decided?.reason ? <p className="break-words">{decided.reason}</p> : null}
+        </div>
+      </Row>
+      <Row label="Next">
+        <div>
+          <p className="font-semibold">{nextStep}</p>
+          {nextNote ? <p className="break-words">{nextNote}</p> : null}
+        </div>
+      </Row>
+    </dl>
+  )
 }
 
 function StageStructuredSummary({ agent, output }) {
-  if (!output || typeof output !== 'object') {
-    return <p className="text-sm text-muted-foreground">No structured output recorded yet.</p>
-  }
-
   const confidence = formatConfidence(output.confidence)
 
   if (agent === 'complaint') {
@@ -150,18 +132,18 @@ function StageStructuredSummary({ agent, output }) {
           ) : null}
           {confidence ? <Badge variant="outline">Confidence: {confidence}</Badge> : null}
           {output.possible_multiple_issues ? (
-            <Badge className="bg-tone-warning text-tone-warning-foreground">Multiple issues</Badge>
+            <Badge className={TONE_CLASSES.warning}>Multiple issues</Badge>
           ) : null}
         </div>
-        {output.summary ? <p className="text-foreground">{output.summary}</p> : null}
+        {output.summary ? <p>{output.summary}</p> : null}
         {Array.isArray(output.hazard_indicators) && output.hazard_indicators.length > 0 ? (
-          <p className="text-xs text-destructive">
+          <p className="text-destructive">
             <span className="font-semibold">Hazard indicators:</span>{' '}
             {output.hazard_indicators.join(', ')}
           </p>
         ) : null}
         {Array.isArray(output.details) && output.details.length > 0 ? (
-          <ul className="list-disc pl-5 text-xs text-muted-foreground">
+          <ul className="list-disc pl-5 text-muted-foreground">
             {output.details.map((item, idx) => (
               <li key={idx}>{item}</li>
             ))}
@@ -176,13 +158,7 @@ function StageStructuredSummary({ agent, output }) {
       <div className="flex flex-col gap-2 text-sm">
         <div className="flex flex-wrap items-center gap-2">
           {typeof output.is_complete === 'boolean' ? (
-            <Badge
-              className={
-                output.is_complete
-                  ? 'bg-tone-success text-tone-success-foreground'
-                  : 'bg-tone-warning text-tone-warning-foreground'
-              }
-            >
+            <Badge className={output.is_complete ? TONE_CLASSES.success : TONE_CLASSES.warning}>
               {output.is_complete ? 'Complete submission' : 'Missing details'}
             </Badge>
           ) : null}
@@ -193,25 +169,24 @@ function StageStructuredSummary({ agent, output }) {
           {confidence ? <Badge variant="outline">Confidence: {confidence}</Badge> : null}
         </div>
         {output.jurisdiction_message ? (
-          <p className="text-xs text-muted-foreground">{output.jurisdiction_message}</p>
+          <p className="text-muted-foreground">{output.jurisdiction_message}</p>
         ) : null}
         {Array.isArray(output.missing_details) && output.missing_details.length > 0 ? (
-          <p className="text-xs text-foreground">
+          <p>
             <span className="font-semibold">Missing details:</span>{' '}
             {output.missing_details.join(', ')}
           </p>
         ) : null}
         {Array.isArray(output.possible_duplicate_ids) &&
         output.possible_duplicate_ids.length > 0 ? (
-          <p className="text-xs text-foreground">
+          <p>
             <span className="font-semibold">Possible duplicate IDs:</span>{' '}
             {output.possible_duplicate_ids.map((id) => `#${id}`).join(', ')}
           </p>
         ) : null}
         {output.citizen_question ? (
-          <p className="text-xs text-muted-foreground">
-            <span className="font-semibold text-foreground">Citizen question:</span>{' '}
-            {output.citizen_question}
+          <p>
+            <span className="font-semibold">Citizen question:</span> {output.citizen_question}
           </p>
         ) : null}
       </div>
@@ -219,8 +194,7 @@ function StageStructuredSummary({ agent, output }) {
   }
 
   if (agent === 'prioritization') {
-    const rawRatings = output.factor_ratings ?? output.factors ?? {}
-    const entries = Object.entries(rawRatings)
+    const entries = Object.entries(output.factor_ratings ?? output.factors ?? {})
     return (
       <div className="flex flex-col gap-2 text-sm">
         <div className="flex flex-wrap items-center gap-2">
@@ -235,17 +209,17 @@ function StageStructuredSummary({ agent, output }) {
           {confidence ? <Badge variant="outline">Confidence: {confidence}</Badge> : null}
         </div>
         {entries.length > 0 ? (
-          <div className="grid gap-1.5 sm:grid-cols-2">
+          <ul className="grid gap-x-8 lg:grid-cols-2">
             {entries.map(([key, val]) => (
-              <div key={key} className="rounded border bg-muted/20 px-2.5 py-1.5 text-xs">
-                <div className="flex items-center justify-between gap-2 font-medium">
+              <li key={key} className="border-t py-2">
+                <div className="flex items-center justify-between gap-2 font-semibold">
                   <span>{formatCode(key)}</span>
                   {val?.rating ? <Badge variant="outline">{formatCode(val.rating)}</Badge> : null}
                 </div>
-                {val?.reason ? <p className="mt-0.5 text-muted-foreground">{val.reason}</p> : null}
-              </div>
+                {val?.reason ? <p className="text-muted-foreground">{val.reason}</p> : null}
+              </li>
             ))}
-          </div>
+          </ul>
         ) : null}
       </div>
     )
@@ -260,16 +234,14 @@ function StageStructuredSummary({ agent, output }) {
               Department: {output.department_name || `#${output.department_id}`}
             </Badge>
           ) : (
-            <Badge className="bg-tone-warning text-tone-warning-foreground">
-              No department matched
-            </Badge>
+            <Badge className={TONE_CLASSES.warning}>No department matched</Badge>
           )}
           {confidence ? <Badge variant="outline">Confidence: {confidence}</Badge> : null}
           {Array.isArray(output.cited_chunk_ids) && output.cited_chunk_ids.length > 0 ? (
             <Badge variant="outline">{output.cited_chunk_ids.length} policy citation(s)</Badge>
           ) : null}
         </div>
-        {output.reason ? <p className="text-foreground">{output.reason}</p> : null}
+        {output.reason ? <p>{output.reason}</p> : null}
       </div>
     )
   }
@@ -281,13 +253,12 @@ function StageStructuredSummary({ agent, output }) {
           {output.title ? <Badge variant="secondary">{output.title}</Badge> : null}
           {confidence ? <Badge variant="outline">Confidence: {confidence}</Badge> : null}
         </div>
-        {output.summary ? <p className="text-foreground">{output.summary}</p> : null}
+        {output.summary ? <p>{output.summary}</p> : null}
         {Array.isArray(output.recommended_actions) && output.recommended_actions.length > 0 ? (
-          <ul className="list-disc pl-5 text-xs text-muted-foreground">
-            {output.recommended_actions.map((item, idx) => {
-              const text = typeof item === 'string' ? item : item?.action
-              return <li key={idx}>{text}</li>
-            })}
+          <ul className="list-disc pl-5 text-muted-foreground">
+            {output.recommended_actions.map((item, idx) => (
+              <li key={idx}>{typeof item === 'string' ? item : item?.action}</li>
+            ))}
           </ul>
         ) : null}
       </div>
@@ -297,275 +268,216 @@ function StageStructuredSummary({ agent, output }) {
   return null
 }
 
-/**
- * Sequential 5-agent flowchart component (`Complaint -> Verification -> Prioritization ->
- * Department -> Resolution`) with live animation support and expandable per-agent outputs.
- */
-export function AgentPipelineStepper({
-  stages = [],
-  animatedStep = null,
-  title = '5-Agent Sequential AI Pipeline',
-  description = 'Each complaint passes sequentially through five specialized agents with persisted trace outputs.',
-  className,
-}) {
-  const [expandedAgents, setExpandedAgents] = useState(() => new Set())
-  const [showRawJsonByAgent, setShowRawJsonByAgent] = useState(() => new Set())
-
-  const stageByAgent = new Map(stages.map((item) => [item.agent, item]))
-  const displayStages = PIPELINE_STAGES_META.map((meta) =>
-    resolveDisplayStage(meta, stageByAgent.get(meta.agent), animatedStep),
-  )
-
-  const completedCount = displayStages.filter((stage) => stage.status === 'completed').length
-  const anyInspectable = displayStages.some((stage) => stage.output || stage.error)
-  const allExpanded =
-    anyInspectable &&
-    displayStages
-      .filter((stage) => stage.output || stage.error)
-      .every((stage) => expandedAgents.has(stage.agent))
-
-  function toggleExpanded(agent) {
-    setExpandedAgents((prev) => {
-      const next = new Set(prev)
-      if (next.has(agent)) next.delete(agent)
-      else next.add(agent)
-      return next
-    })
-  }
-
-  function toggleExpandAll() {
-    if (allExpanded) {
-      setExpandedAgents(new Set())
-      return
-    }
-    setExpandedAgents(
-      new Set(
-        displayStages.filter((stage) => stage.output || stage.error).map((stage) => stage.agent),
-      ),
-    )
-  }
-
-  function toggleRawJson(agent) {
-    setShowRawJsonByAgent((prev) => {
-      const next = new Set(prev)
-      if (next.has(agent)) next.delete(agent)
-      else next.add(agent)
-      return next
-    })
-  }
-
-  const expandedStages = displayStages.filter(
-    (stage) => expandedAgents.has(stage.agent) && (stage.output || stage.error),
-  )
+/** The model's whole answer, with the facts about the call behind it. */
+function FullAnswer({ stage }) {
+  const [showJson, setShowJson] = useState(false)
+  const facts = [
+    ['Model', stage.model],
+    ['Prompt', stage.prompt_version],
+    ['Attempt', stage.attempt],
+    ['Time taken', stage.duration_ms != null ? `${(stage.duration_ms / 1000).toFixed(1)} s` : null],
+    ['Tokens in', stage.input_tokens],
+    ['Tokens out', stage.output_tokens],
+  ].filter(([, value]) => value != null)
 
   return (
-    <Card className={cn('overflow-hidden', className)}>
-      <CardHeader className="pb-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex items-start gap-2.5">
-            <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md bg-secondary text-secondary-foreground">
-              <BotIcon aria-hidden="true" className="size-4" />
+    <div className="flex flex-col gap-3 border-t py-3 text-sm">
+      {stage.error ? <p className="text-destructive">{stage.error}</p> : null}
+      {stage.output ? <StageStructuredSummary agent={stage.agent} output={stage.output} /> : null}
+      {facts.length > 0 ? (
+        <dl className="flex flex-wrap gap-x-6 gap-y-1">
+          {facts.map(([label, value]) => (
+            <div key={label} className="flex gap-1.5">
+              <dt className="text-muted-foreground">{label}</dt>
+              <dd className="break-all">{value}</dd>
             </div>
-            <div>
-              <CardTitle className="text-base">{title}</CardTitle>
-              {description ? <CardDescription>{description}</CardDescription> : null}
-            </div>
-          </div>
+          ))}
+        </dl>
+      ) : null}
+      {stage.output ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="self-start"
+          aria-expanded={showJson}
+          onClick={() => setShowJson(!showJson)}
+        >
+          {showJson ? 'Hide raw JSON' : 'Show raw JSON'}
+        </Button>
+      ) : null}
+      {showJson ? (
+        <pre className="max-h-96 overflow-auto rounded-md bg-muted p-3 text-xs">
+          {JSON.stringify(stage.output, null, 2)}
+        </pre>
+      ) : null}
+    </div>
+  )
+}
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="outline" className="font-medium">
-              {completedCount}/5 agents completed
-            </Badge>
-            {anyInspectable ? (
-              <Button type="button" variant="outline" size="sm" onClick={toggleExpandAll}>
-                {allExpanded ? 'Collapse outputs' : 'Expand all outputs'}
-              </Button>
-            ) : null}
+/** A section with a title that opens and closes it. */
+function Disclosure({ label, agentName, open, onToggle, children }) {
+  const id = useId()
+  return (
+    <div>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={onToggle}
+        className="inline-flex min-h-9 items-center gap-1.5 text-sm font-semibold text-primary hover:underline hover:underline-offset-4"
+      >
+        <ChevronDownIcon
+          aria-hidden="true"
+          className={cn('size-4 transition-transform', !open && '-rotate-90')}
+        />
+        <span>
+          {label} <span className="sr-only">({agentName})</span>
+        </span>
+      </button>
+      <div id={id} hidden={!open}>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+function AgentStep({ meta, stage, isLast, defaultOpen, stepsOpen, onToggleSteps }) {
+  const status = STATUSES[stage?.status] ?? STATUSES.pending
+  const activity = stage?.activity
+  const hasAnswer = Boolean(stage?.output || stage?.model || (stage?.error && !activity))
+  const [answerChanged, setAnswerChanged] = useState(null) // null until the reader chooses
+  const answerOpen = answerChanged ?? (defaultOpen && !activity)
+
+  return (
+    <li
+      aria-current={stage?.status === 'running' ? 'step' : undefined}
+      className="relative flex gap-4 pb-8 last:pb-0"
+    >
+      {!isLast ? (
+        <span
+          aria-hidden="true"
+          className="absolute top-9 bottom-0 left-4 w-0.5 -translate-x-1/2 bg-border"
+        />
+      ) : null}
+      <span
+        aria-hidden="true"
+        className={cn(
+          'relative flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold',
+          TONE_CLASSES[status.tone],
+        )}
+      >
+        {meta.step_number}
+      </span>
+
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <h3 className="text-lg">{meta.shortTitle}</h3>
+          <Badge className={TONE_CLASSES[status.tone]}>{status.label}</Badge>
+          {stage?.created_at ? (
+            <time dateTime={stage.created_at} className="ml-auto text-sm text-muted-foreground">
+              {formatDateTime(stage.created_at)}
+            </time>
+          ) : null}
+        </div>
+        <p className="text-sm text-muted-foreground">{meta.description}</p>
+
+        {status.note && !hasAnswer && !activity ? <p className="text-sm">{status.note}</p> : null}
+        {activity && !stepsOpen && activity.decided ? (
+          <p className="text-sm">
+            <span className="font-semibold">Decided:</span> {activity.decided.result}
+          </p>
+        ) : null}
+
+        {activity ? (
+          <Disclosure
+            label="What this agent did"
+            agentName={meta.shortTitle}
+            open={stepsOpen}
+            onToggle={onToggleSteps}
+          >
+            <ActivityRecord activity={activity} stepNumber={meta.step_number} />
+          </Disclosure>
+        ) : null}
+        {hasAnswer ? (
+          <Disclosure
+            label="Full answer"
+            agentName={meta.shortTitle}
+            open={answerOpen}
+            onToggle={() => setAnswerChanged(!answerOpen)}
+          >
+            <FullAnswer stage={stage} />
+          </Disclosure>
+        ) : null}
+      </div>
+    </li>
+  )
+}
+
+/**
+ * The five agents in order, and what each one did for one complaint. `stages` comes from the
+ * workflow trace. `defaultOpen` starts with every agent's steps showing.
+ */
+export function AgentPipelineStepper({ stages = [], defaultOpen = false, className }) {
+  const [changed, setChanged] = useState({}) // which agents the reader opened or closed
+  const isOpen = (agent) => changed[agent] ?? defaultOpen
+
+  const byAgent = new Map(stages.map((stage) => [stage.agent, stage]))
+  const finished = stages.filter((stage) => stage.status === 'completed').length
+  const recorded = stages.filter((stage) => stage.activity)
+  const unrecorded = stages.some((stage) => !stage.activity && (stage.output || stage.error))
+  const allOpen = recorded.every((stage) => isOpen(stage.agent))
+
+  return (
+    <Card className={className}>
+      <CardHeader>
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <CardTitle>
+              <h2>What each agent did</h2>
+            </CardTitle>
+            <CardDescription>
+              {finished} of {PIPELINE_STAGES_META.length} agents finished. Phone numbers, emails and
+              ID numbers are masked, as they were for the agents. Long texts are shortened.
+            </CardDescription>
           </div>
+          {recorded.length > 0 ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                setChanged(Object.fromEntries(recorded.map((stage) => [stage.agent, !allOpen])))
+              }
+            >
+              {allOpen ? 'Hide all steps' : 'Show all steps'}
+            </Button>
+          ) : null}
         </div>
       </CardHeader>
 
-      <CardContent className="flex flex-col gap-4">
-        <div
-          role="list"
-          aria-label="5-Agent sequential execution pipeline"
-          className="flex flex-col items-stretch gap-2 lg:flex-row lg:items-stretch lg:gap-1.5"
-        >
-          {displayStages.map((stage, index) => {
-            const config = STATUS_CONFIG[stage.status] ?? STATUS_CONFIG.pending
-            const StatusIcon = config.Icon
-            const tokensLabel = formatTokens(stage.input_tokens, stage.output_tokens)
-            const hasDetails = Boolean(stage.output || stage.error)
-            const isExpanded = expandedAgents.has(stage.agent) && hasDetails
-
-            return (
-              <Fragment key={stage.agent}>
-                <div
-                  role="listitem"
-                  aria-current={stage.status === 'running' ? 'step' : undefined}
-                  className={cn(
-                    'flex flex-1 flex-col justify-between gap-3 rounded-lg border p-3 transition-all',
-                    config.cardClass,
-                  )}
-                >
-                  <div className="flex flex-col gap-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span
-                        className={cn(
-                          'inline-flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
-                          config.iconBgClass,
-                        )}
-                      >
-                        {stage.status === 'running' ? (
-                          <Spinner aria-hidden="true" role="presentation" className="size-3.5" />
-                        ) : StatusIcon ? (
-                          <StatusIcon aria-hidden="true" className="size-3.5" />
-                        ) : (
-                          stage.step_number
-                        )}
-                      </span>
-                      <Badge className={cn('text-[11px]', config.badgeClass)}>{config.label}</Badge>
-                    </div>
-
-                    <div>
-                      <h3 className="text-sm font-semibold leading-snug">{stage.title}</h3>
-                      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                        {stage.description}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col gap-2 border-t pt-2 text-[11px] text-muted-foreground">
-                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                      {stage.model ? (
-                        <span className="inline-flex items-center gap-1 font-medium text-foreground">
-                          <CpuIcon aria-hidden="true" className="size-3 shrink-0 text-primary" />
-                          <span className="max-w-32 truncate" title={stage.model}>
-                            {stage.model}
-                          </span>
-                        </span>
-                      ) : null}
-                      {stage.duration_ms != null ? (
-                        <span className="inline-flex items-center gap-1">
-                          <ClockIcon aria-hidden="true" className="size-3 shrink-0" />
-                          {stage.duration_ms} ms
-                        </span>
-                      ) : null}
-                      {tokensLabel ? <span>{tokensLabel}</span> : null}
-                      {!stage.model && stage.duration_ms == null && !tokensLabel ? (
-                        <span>
-                          {stage.status === 'running'
-                            ? 'Executing agent…'
-                            : stage.status === 'waiting'
-                              ? 'Paused for review'
-                              : 'Queued'}
-                        </span>
-                      ) : null}
-                    </div>
-
-                    {stage.error ? (
-                      <p className="line-clamp-2 text-destructive" title={stage.error}>
-                        {stage.error}
-                      </p>
-                    ) : null}
-
-                    {hasDetails ? (
-                      <button
-                        type="button"
-                        aria-expanded={isExpanded}
-                        onClick={() => toggleExpanded(stage.agent)}
-                        className="inline-flex items-center justify-between gap-1 rounded border bg-background px-2 py-1 text-xs font-medium text-primary transition-colors hover:bg-muted/60"
-                      >
-                        <span>{isExpanded ? 'Hide output' : 'Inspect output'}</span>
-                        {isExpanded ? (
-                          <ChevronUpIcon aria-hidden="true" className="size-3.5" />
-                        ) : (
-                          <ChevronDownIcon aria-hidden="true" className="size-3.5" />
-                        )}
-                      </button>
-                    ) : null}
-                  </div>
-                </div>
-
-                {index < displayStages.length - 1 ? (
-                  <div
-                    aria-hidden="true"
-                    className={cn(
-                      'flex shrink-0 items-center justify-center py-0.5 lg:px-0.5 lg:py-0',
-                      config.connectorClass,
-                    )}
-                  >
-                    <ArrowRightIcon className="hidden size-4 lg:block" />
-                    <ArrowDownIcon className="size-4 lg:hidden" />
-                  </div>
-                ) : null}
-              </Fragment>
-            )
-          })}
-        </div>
-
-        {expandedStages.length > 0 ? (
-          <div className="flex flex-col gap-3 border-t pt-4">
-            <h4 className="text-sm font-semibold">Expanded agent step outputs</h4>
-            {expandedStages.map((stage) => {
-              const config = STATUS_CONFIG[stage.status] ?? STATUS_CONFIG.pending
-              const showJson = showRawJsonByAgent.has(stage.agent)
-              return (
-                <div
-                  key={stage.agent}
-                  className="flex flex-col gap-3 rounded-lg border bg-card p-3.5"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-semibold">{stage.title}</span>
-                      <Badge className={config.badgeClass}>{config.label}</Badge>
-                      {stage.attempt != null ? (
-                        <Badge variant="outline">Attempt {stage.attempt}</Badge>
-                      ) : null}
-                      {stage.prompt_version ? (
-                        <Badge variant="outline">{stage.prompt_version}</Badge>
-                      ) : null}
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {stage.output ? (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => toggleRawJson(stage.agent)}
-                        >
-                          {showJson ? 'Hide raw JSON' : 'View raw JSON'}
-                        </Button>
-                      ) : null}
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => toggleExpanded(stage.agent)}
-                      >
-                        Close
-                      </Button>
-                    </div>
-                  </div>
-
-                  {stage.error ? (
-                    <div className="rounded-md border border-destructive/40 bg-tone-danger/30 p-2.5 text-xs text-tone-danger-foreground">
-                      <span className="font-semibold">Error:</span> {stage.error}
-                    </div>
-                  ) : null}
-
-                  <StageStructuredSummary agent={stage.agent} output={stage.output} />
-
-                  {showJson && stage.output ? (
-                    <pre className="overflow-x-auto rounded-md border bg-muted/40 p-3 text-xs">
-                      {JSON.stringify(stage.output, null, 2)}
-                    </pre>
-                  ) : null}
-                </div>
-              )
-            })}
-          </div>
+      <CardContent className="gap-6">
+        {unrecorded ? (
+          <p className="rounded-md bg-muted px-4 py-3 text-sm">
+            Agents that ran before steps were recorded show only their full answer. New complaints
+            show every step.
+          </p>
         ) : null}
+        <ol aria-label="The five agents, in order">
+          {PIPELINE_STAGES_META.map((meta, index) => (
+            <AgentStep
+              key={meta.agent}
+              meta={meta}
+              stage={byAgent.get(meta.agent)}
+              isLast={index === PIPELINE_STAGES_META.length - 1}
+              defaultOpen={defaultOpen}
+              stepsOpen={isOpen(meta.agent)}
+              onToggleSteps={() =>
+                setChanged((previous) => ({ ...previous, [meta.agent]: !isOpen(meta.agent) }))
+              }
+            />
+          ))}
+        </ol>
       </CardContent>
     </Card>
   )
