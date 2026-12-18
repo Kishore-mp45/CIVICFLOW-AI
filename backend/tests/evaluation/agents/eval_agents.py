@@ -435,6 +435,16 @@ class PromptRecordingLLMClient:
         return result
 
 
+class _EmptyScalars:
+    """Result of a query that finds no rows."""
+
+    def all(self) -> list[Any]:
+        return []
+
+    def first(self) -> None:
+        return None
+
+
 class _OfflineEvalSession:
     """Minimal SQLAlchemy-Session stand-in for offline agent dry-runs and evals."""
 
@@ -445,6 +455,15 @@ class _OfflineEvalSession:
         self.added.append(instance)
 
     def flush(self) -> None:
+        return None
+
+    def scalars(self, statement: Any) -> _EmptyScalars:
+        # Offline runs have no stored complaints, duplicates or assessments.
+        return _EmptyScalars()
+
+    def execute(self, statement: Any) -> None:
+        # The prioritization tool deactivates older assessments with an UPDATE.
+        # There is nothing to update in an offline run.
         return None
 
 
@@ -568,6 +587,13 @@ def _offline_agent_context(
     def _fake_persist_assessment(*_args: Any, **_kwargs: Any) -> None:
         return None
 
+    def _fake_recurrence(*_args: Any, **_kwargs: Any) -> FactorRatingInput:
+        # Recurrence is a PostGIS search of earlier complaints; an offline run has none.
+        return FactorRatingInput(
+            reason="No earlier complaints are stored in an offline evaluation run.",
+            unavailable=True,
+        )
+
     def _fake_find_candidates(
         _session: Session, *, category_id: int | None, area_id: int | None
     ) -> list[tuple[int, str]]:
@@ -639,6 +665,10 @@ def _offline_agent_context(
         patch(
             "app.agents.prioritization.tools._count_confirmed_duplicates",
             side_effect=_fake_count_duplicates,
+        ),
+        patch(
+            "app.agents.prioritization.tools._resolve_recurrence",
+            side_effect=_fake_recurrence,
         ),
         patch(
             "app.agents.prioritization.tools._resolve_sensitive_place",

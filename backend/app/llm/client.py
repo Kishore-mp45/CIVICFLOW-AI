@@ -67,6 +67,15 @@ class LLMUnavailableError(LLMError):
     retryable = True
 
 
+class LLMQuotaExhaustedError(LLMUnavailableError):
+    """The provider's daily request or token allowance is used up.
+
+    Another attempt cannot help until the allowance renews, so it is not retried.
+    """
+
+    retryable = False
+
+
 class LLMBadOutputError(LLMError):
     """Model returned empty, refused, unparseable, or schema-invalid output."""
 
@@ -381,7 +390,20 @@ def _validate_schema_output(payload: Any, schema: type[T]) -> T:
         ) from exc
 
 
+_DAILY_LIMIT_MARKERS = ("requests per day", "tokens per day", "(rpd)", "(tpd)")
+
+
+def _is_daily_limit(exc: Exception) -> bool:
+    text = str(exc).lower()
+    return any(marker in text for marker in _DAILY_LIMIT_MARKERS)
+
+
 def _classify_exception(exc: Exception) -> LLMError:
+    is_rate_limit = getattr(exc, "status_code", None) == 429 or isinstance(exc, ModelRateLimitError)
+    if is_rate_limit and _is_daily_limit(exc):
+        return LLMQuotaExhaustedError(
+            "The AI provider's daily limit is used up; retrying cannot help until it renews."
+        )
     if isinstance(exc, ModelAuthenticationError | ModelPermissionDeniedError):
         return LLMAuthError(f"LLM authentication failed: {exc}")
     if isinstance(

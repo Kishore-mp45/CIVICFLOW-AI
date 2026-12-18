@@ -118,6 +118,7 @@ Shared helpers live in `backend/app/agents/base.py` (`P8-T03`):
   - Retries `LLMBadOutputError`, `ValidationError`, `ValueError`, and retryable `LLMError` (`LLMUnavailableError`). After a rejected answer, the next request includes the reason, fenced as data.
   - The Prioritization Agent must return every requested factor (a `null` rating is allowed).
   - Stops immediately on non-retryable `LLMError` (such as `LLMAuthError`).
+  - Stops immediately when the provider's **daily** limit is used up (`LLMQuotaExhaustedError`, a kind of `LLMUnavailableError`; a 429 that names "requests per day" or "tokens per day"). Retrying cannot help until the limit renews, and each retry would spend more of the allowance. The complaint goes to staff review as for any unavailable model. A per-minute 429 is still retried. The error text shown to staff leaves out the provider's account details.
   - Persists an `AgentRun` row (`backend/app/db/models/workflow.py`) for **every** attempt when `session` and `workflow_run_id` are supplied, recording `agent`, `attempt`, `model`, `prompt_version`, `duration_ms`, `outcome` (`"ok"`, `"invalid_output"`, `"error"`), `input_tokens`, `output_tokens`, `output`, and `error`.
 
 ### What each agent did (`agent_runs.activity`)
