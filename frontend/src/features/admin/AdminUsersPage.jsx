@@ -38,6 +38,7 @@ import {
 import { Spinner } from '@/components/ui/spinner'
 import { useFocusFirstError } from '@/hooks/useFocusFirstError'
 import { usePageTitle } from '@/hooks/usePageTitle'
+import { cn } from '@/lib/utils'
 import { formatDateTime } from '@/utils/format'
 import { collectErrors, pickFieldErrors, validateEmail } from '@/utils/validation'
 
@@ -157,7 +158,8 @@ export default function AdminUsersPage() {
   const [creating, setCreating] = useState(false)
 
   const [resetDialog, setResetDialog] = useState(null)
-  const [copiedCode, setCopiedCode] = useState(false)
+  // idle | copied | failed: the result of the last "Copy" on the reset code.
+  const [copyState, setCopyState] = useState('idle')
   const [issuingUserId, setIssuingUserId] = useState(null)
   const [toggleTarget, setToggleTarget] = useState(null)
   const [toggling, setToggling] = useState(false)
@@ -240,7 +242,7 @@ export default function AdminUsersPage() {
     setActionMessage(null)
 
     const found = collectErrors({
-      email: validateEmail(email),
+      email: validateEmail(email, "Enter the new user's email address."),
       department_id:
         role === 'officer' && !departmentId
           ? 'Select a department for the department officer.'
@@ -261,7 +263,7 @@ export default function AdminUsersPage() {
       setRole('staff')
       setDepartmentId('')
       setErrors({})
-      setCopiedCode(false)
+      setCopyState('idle')
       setResetDialog({
         title: 'User account created',
         email: created.user?.email ?? payload.email,
@@ -286,7 +288,7 @@ export default function AdminUsersPage() {
     setActionMessage(null)
     try {
       const res = await issuePasswordReset(user.id)
-      setCopiedCode(false)
+      setCopyState('idle')
       setResetDialog({
         title: 'One-time password reset code',
         email: user.email,
@@ -321,13 +323,16 @@ export default function AdminUsersPage() {
     }
   }
 
+  // The browser can refuse the clipboard (no permission, or not a secure page), so a failure
+  // is said out loud instead of leaving the button unchanged.
   async function copyResetCode() {
-    if (!resetDialog?.code || !navigator.clipboard) return
+    if (!resetDialog?.code) return
     try {
+      if (!navigator.clipboard) throw new Error('Clipboard not available')
       await navigator.clipboard.writeText(resetDialog.code)
-      setCopiedCode(true)
+      setCopyState('copied')
     } catch {
-      setCopiedCode(false)
+      setCopyState('failed')
     }
   }
 
@@ -337,7 +342,7 @@ export default function AdminUsersPage() {
       header: 'User',
       cell: (user) => (
         <div className="flex flex-col">
-          <span className="font-medium">{user.email}</span>
+          <span className="font-medium wrap-anywhere">{user.email}</span>
           <span className="text-xs text-muted-foreground">ID #{user.id}</span>
         </div>
       ),
@@ -619,9 +624,21 @@ export default function AdminUsersPage() {
                 </code>
                 <Button type="button" variant="outline" size="sm" onClick={copyResetCode}>
                   <CopyIcon aria-hidden="true" data-icon="inline-start" />
-                  {copiedCode ? 'Copied' : 'Copy'}
+                  {copyState === 'copied' ? 'Copied' : 'Copy'}
                 </Button>
               </div>
+              <p
+                role="status"
+                className={cn(
+                  'text-sm',
+                  copyState === 'failed' ? 'text-destructive' : 'text-muted-foreground',
+                )}
+              >
+                {copyState === 'copied' ? 'Code copied to the clipboard.' : null}
+                {copyState === 'failed'
+                  ? 'Copy did not work here. Select the code and copy it yourself.'
+                  : null}
+              </p>
               {resetDialog.expiresAt ? (
                 <p className="text-xs text-muted-foreground">
                   Expires {formatDateTime(resetDialog.expiresAt)}. The user can redeem it on the

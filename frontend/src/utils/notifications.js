@@ -24,9 +24,11 @@ export const NOTIFICATION_CATEGORIES = {
   resolutions: { label: 'Resolutions', icon: CheckCircle2Icon, tone: 'success' },
 }
 
+// "Under review" goes only to the citizen whose complaint it is. For them it is news about
+// their complaint, not an approval they have to give.
 const BY_EVENT = {
   'complaint.needs_info': 'verification',
-  'complaint.under_review': 'approvals',
+  'complaint.under_review': 'updates',
   duplicate_primary_closed: 'approvals',
   'complaint.assigned': 'assignments',
   work_order_assigned: 'assignments',

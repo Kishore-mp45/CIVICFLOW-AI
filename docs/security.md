@@ -13,6 +13,10 @@ still open. Nothing here has had an independent security review yet (planned for
   token version must match. Changing a role, deactivating, or changing a password raises the
   version, so older logins stop working immediately instead of at expiry.
 - **No refresh.** A session ends after the expiry. The frontend shows "Your session ended".
+- **Signed-in check.** The CSRF cookie is set and cleared together with the login cookie, with
+  the same lifetime. When it is missing, the frontend treats the visitor as signed out and
+  does not call `GET /auth/me`, so public pages make no failing request. This is only a
+  shortcut for the page: the server still checks the login cookie on every request.
 - **Logout** clears the cookies. The token itself is not blacklisted, so a copy taken
   earlier stays valid until it expires or the user's version changes. Keep the expiry short.
 

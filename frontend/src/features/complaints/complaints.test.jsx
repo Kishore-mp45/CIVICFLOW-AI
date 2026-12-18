@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as api from '@/api/complaints'
 import { ApiError } from '@/api/errors'
 import * as geoApi from '@/api/geo'
+import * as workOrderApi from '@/api/workOrders'
 import { fromLeaflet, isValidPosition, toLeaflet } from '@/utils/coordinates'
 import { checkFiles } from '@/utils/uploadLimits'
 
@@ -40,6 +41,13 @@ vi.mock('@/api/complaints', () => ({
   withdrawComplaint: vi.fn(),
   listComplaints: vi.fn(),
   fileUrl: (id) => `/api/v1/files/${id}`,
+}))
+
+vi.mock('@/api/workOrders', () => ({
+  closeComplaint: vi.fn(),
+  getFeedback: vi.fn(),
+  reopenComplaint: vi.fn(),
+  submitFeedback: vi.fn(),
 }))
 
 // The real map needs a browser. A stand-in with one button is enough to test the form.
@@ -79,6 +87,10 @@ describe('upload checks', () => {
       /at most 5 photos/,
     )
     expect(checkFiles([file('big.jpg', 11 * 1024 * 1024)])).toMatch(/larger than 10 MB/)
+  })
+
+  it('uses the singular when only one file of a kind is allowed', () => {
+    expect(checkFiles([file('a.mp3'), file('b.wav')])).toBe('You can add only 1 recording.')
   })
 })
 
@@ -193,6 +205,51 @@ describe('report a problem form', () => {
     vi.restoreAllMocks()
   })
 
+  it('moves focus to the first problem when sending is refused', async () => {
+    renderForm()
+    await userEvent.click(screen.getByRole('button', { name: /send complaint/i }))
+    expect(await screen.findByText(/describe the problem/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/what is the problem/i)).toHaveFocus()
+
+    // Typing clears that error, but focus stays where the person is typing.
+    await userEvent.type(screen.getByLabelText(/what is the problem/i), 'Leak')
+    expect(screen.getByLabelText(/what is the problem/i)).toHaveFocus()
+    await userEvent.click(screen.getByRole('button', { name: /send complaint/i }))
+    expect(screen.getByRole('checkbox', { name: /i agree/i })).toHaveFocus()
+  })
+
+  it('removes the file-limit message once a file is removed', async () => {
+    renderForm()
+    const documents = screen.getByLabelText(/supporting documents/i)
+    await userEvent.upload(documents, [file('a.txt'), file('b.txt')])
+    await userEvent.upload(documents, file('c.txt'))
+    expect(screen.getByText('You can add at most 2 documents.')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remove a.txt' }))
+    expect(screen.queryByText('You can add at most 2 documents.')).toBeNull()
+  })
+
+  it('drops an old microphone message once a recording file is added', async () => {
+    vi.stubGlobal('MediaRecorder', { isTypeSupported: () => true })
+    vi.stubGlobal('navigator', {
+      mediaDevices: { getUserMedia: vi.fn().mockRejectedValue(new Error('denied')) },
+    })
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:recording')
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    renderForm()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Record now' }))
+    expect(await screen.findByText(/microphone could not be used/i)).toBeInTheDocument()
+
+    await userEvent.upload(
+      screen.getByLabelText(/say what is wrong/i),
+      new File(['x'], 'voice.mp3', { type: 'audio/mpeg' }),
+    )
+    expect(screen.queryByText(/microphone could not be used/i)).toBeNull()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
   it('shows the server message and retries with the same key', async () => {
     api.submitComplaint
       .mockRejectedValueOnce(
@@ -245,6 +302,44 @@ describe('complaint page', () => {
     open(base)
     expect(await screen.findByText('Your complaint was received.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /withdraw/i })).toBeNull()
+  })
+
+  it('keeps the reopen confirmation after the resolution card goes away', async () => {
+    workOrderApi.getFeedback.mockResolvedValue(null)
+    workOrderApi.reopenComplaint.mockResolvedValue({})
+    open({ ...base, status: 'RESOLVED' })
+    await userEvent.type(
+      await screen.findByLabelText(/reason for reopening/i),
+      'The pothole is back.',
+    )
+    // The reload after the request shows the complaint as reopened: the card disappears.
+    api.getComplaint.mockResolvedValue({ ...base, status: 'UNDER_REVIEW' })
+    await userEvent.click(screen.getByRole('button', { name: /request reopening/i }))
+
+    const notice = await screen.findByText(/request to reopen has been sent/i)
+    await waitFor(() => expect(screen.queryByLabelText(/reason for reopening/i)).toBeNull())
+    expect(notice).toBeInTheDocument()
+    expect(notice.closest('[role="status"]')).toHaveFocus()
+  })
+
+  it('rates with the arrow keys, as a radio group should', async () => {
+    workOrderApi.getFeedback.mockResolvedValue(null)
+    open({ ...base, status: 'CLOSED' })
+    const group = await screen.findByRole('radiogroup', { name: /rating from 1 to 5/i })
+    const stars = within(group).getAllByRole('radio')
+    // Only one star is in the tab order.
+    expect(stars.map((star) => star.tabIndex)).toEqual([0, -1, -1, -1, -1])
+
+    stars[0].focus()
+    await userEvent.keyboard('{ArrowRight}{ArrowRight}')
+    expect(stars[2]).toHaveAttribute('aria-checked', 'true')
+    expect(stars[2]).toHaveFocus()
+    await userEvent.keyboard('{ArrowLeft}')
+    expect(stars[1]).toHaveAttribute('aria-checked', 'true')
+    await userEvent.keyboard('{End}')
+    expect(stars[4]).toHaveFocus()
+    await userEvent.keyboard('{ArrowRight}')
+    expect(stars[0]).toHaveAttribute('aria-checked', 'true')
   })
 
   it('lets the citizen withdraw an early complaint after confirming', async () => {
@@ -351,7 +446,9 @@ describe('location picker', () => {
     })
 
     expect(await screen.findByText('Pin is outside the service area')).toBeInTheDocument()
-    expect(screen.getByText('This pin is outside the city boundary.')).toBeInTheDocument()
+    // Citizens get plain words; the server's own message is written for staff.
+    expect(screen.getByText(/appears to be outside the supported boundary/i)).toBeInTheDocument()
+    expect(screen.queryByText('This pin is outside the city boundary.')).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Submit test' }))
     expect(onSubmit).toHaveBeenCalledWith(
@@ -380,6 +477,29 @@ describe('location picker', () => {
         longitude: 78.05,
         addressText: 'Near the bus stand',
       }),
+    )
+  })
+
+  it('explains an impossible coordinate instead of silently ignoring it', async () => {
+    const onSubmit = vi.fn()
+    render(<ControlledPicker onSubmit={onSubmit} />)
+
+    await userEvent.type(screen.getByLabelText('Latitude'), '200')
+    await userEvent.type(screen.getByLabelText('Longitude'), '78.05')
+    await userEvent.tab()
+    expect(
+      screen.getByText('Enter a latitude between -90 and 90. The pin has not moved.'),
+    ).toBeInTheDocument()
+    expect(screen.getByLabelText('Latitude')).toHaveAttribute('aria-invalid', 'true')
+    await userEvent.click(screen.getByRole('button', { name: 'Submit test' }))
+    expect(onSubmit).toHaveBeenLastCalledWith(null)
+
+    await userEvent.clear(screen.getByLabelText('Latitude'))
+    expect(screen.queryByText(/enter a latitude between/i)).toBeNull()
+    await userEvent.type(screen.getByLabelText('Latitude'), '20.15{Enter}')
+    await userEvent.click(screen.getByRole('button', { name: 'Submit test' }))
+    expect(onSubmit).toHaveBeenLastCalledWith(
+      expect.objectContaining({ latitude: 20.15, longitude: 78.05 }),
     )
   })
 

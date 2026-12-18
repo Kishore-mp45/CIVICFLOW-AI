@@ -9,7 +9,7 @@ import { RECURRENCE } from '../content'
 import { CategoryGlyph } from '../illustrations/CategoryGlyph'
 import { AssessmentPanel } from '../parts/AssessmentPanel'
 import { ConceptBadge } from '../parts/ConceptBadge'
-import { FilmControls } from '../parts/FilmControls'
+import { useReplayOnView } from '../parts/useReplayOnView'
 import { SectionHeading } from '../parts/SectionHeading'
 
 /** When each beat starts, in milliseconds. The film is about seven seconds. */
@@ -125,15 +125,16 @@ function RecurrenceScene() {
 
 /**
  * Recurrence detection, told as a short film: a pothole is reported, repaired, and reported again
- * at the same place, and CivicFlow flags it. It waits until it is on screen to start, and has its
- * own controls, named so they are not confused with the hero's.
+ * at the same place, and CivicFlow flags it. It waits until it is on screen to start, and plays
+ * again whenever the visitor scrolls back to it.
  */
 export function RecurrenceStory() {
-  const [rootRef, inView] = useInView({ threshold: 0.35 })
+  const [rootRef, inView] = useInView({ threshold: 0.35, once: false })
   const timeline = useTimeline(rootRef, { autoplay: false })
   const started = useRef(false)
   const descriptionId = useId()
   const { status, reduced, play } = timeline
+  useReplayOnView(inView, timeline)
 
   useEffect(() => {
     // Start once, the first time it is on screen. The timeline settles on 'paused' at the first
@@ -218,11 +219,6 @@ export function RecurrenceStory() {
             </div>
           </div>
 
-          <FilmControls
-            timeline={timeline}
-            name="recurrence animation"
-            className="cf-recurrence__controls"
-          />
           <p id={descriptionId} className="sr-only">
             {RECURRENCE.description}
           </p>

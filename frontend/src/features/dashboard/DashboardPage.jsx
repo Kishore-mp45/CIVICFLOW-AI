@@ -77,6 +77,17 @@ function shareOf(count, total) {
   return `(${Math.round((count / total) * 100)}%)`
 }
 
+// Every distribution bar is its share of all complaints, so a bar's length matches the
+// percentage beside it, and bars in different cards can be compared.
+function fractionOf(count, total) {
+  return total ? (Number(count) || 0) / total : 0
+}
+
+// The analytics API reports complaints that have no priority yet as "unassigned".
+function priorityRowLabel(level) {
+  return level === 'unassigned' ? 'No priority set' : priorityLabel(level) || formatLabel(level)
+}
+
 function ChartCard({
   title,
   description,
@@ -445,6 +456,7 @@ export default function DashboardPage() {
                       name: <StatusBadge status={row.status} />,
                       value: row.count,
                       detail: shareOf(row.count, total),
+                      fraction: fractionOf(row.count, total),
                     }))}
                   />
                 )}
@@ -469,6 +481,7 @@ export default function DashboardPage() {
                       name: row.label,
                       value: row.count,
                       detail: shareOf(row.count, total),
+                      fraction: fractionOf(row.count, total),
                     }))}
                   />
                 )}
@@ -514,6 +527,8 @@ export default function DashboardPage() {
                         key: String(row.department_id ?? 'none'),
                         name: row.label,
                         value: row.count,
+                        detail: shareOf(row.count, total),
+                        fraction: fractionOf(row.count, total),
                       }))}
                     />
                   </CardContent>
@@ -533,9 +548,10 @@ export default function DashboardPage() {
                       label="Complaints by priority"
                       rows={priorityRows.map((row) => ({
                         key: row.priority_level,
-                        name: priorityLabel(row.priority_level) || formatLabel(row.priority_level),
+                        name: priorityRowLabel(row.priority_level),
                         value: row.count,
                         detail: shareOf(row.count, total),
+                        fraction: fractionOf(row.count, total),
                       }))}
                     />
                   </CardContent>

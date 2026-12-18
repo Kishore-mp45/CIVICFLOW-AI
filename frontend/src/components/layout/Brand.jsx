@@ -25,7 +25,7 @@ export function Brand({ to = '/', className }) {
     <Link
       to={to}
       className={cn(
-        'flex min-h-11 items-center gap-2.5 rounded-md font-heading text-xl font-semibold tracking-tight',
+        'flex min-h-11 items-center gap-2.5 rounded-md font-heading text-xl font-semibold tracking-tight whitespace-nowrap',
         className,
       )}
     >

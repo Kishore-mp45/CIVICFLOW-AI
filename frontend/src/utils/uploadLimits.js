@@ -8,12 +8,14 @@ const MB = 1024 * 1024
 export const UPLOAD_LIMITS = {
   image: {
     label: 'photos',
+    singular: 'photo',
     max: 5,
     maxBytes: 10 * MB,
     types: ['image/jpeg', 'image/png', 'image/webp'],
   },
   audio: {
     label: 'recordings',
+    singular: 'recording',
     max: 1,
     maxBytes: 25 * MB,
     maxSeconds: 300,
@@ -21,6 +23,7 @@ export const UPLOAD_LIMITS = {
   },
   document: {
     label: 'documents',
+    singular: 'document',
     max: 2,
     maxBytes: 20 * MB,
     types: [
@@ -64,7 +67,11 @@ export function checkFiles(files) {
     }
     const rule = UPLOAD_LIMITS[kind]
     counts[kind] += 1
-    if (counts[kind] > rule.max) return `You can add at most ${rule.max} ${rule.label}.`
+    if (counts[kind] > rule.max) {
+      return rule.max === 1
+        ? `You can add only 1 ${rule.singular}.`
+        : `You can add at most ${rule.max} ${rule.label}.`
+    }
     if (file.size > rule.maxBytes) return `${file.name} is larger than ${rule.maxBytes / MB} MB.`
   }
   return null

@@ -57,7 +57,8 @@ function renderBell(role, { unreadCount = 1, onChanged = vi.fn() } = {}) {
 describe('notification helpers', () => {
   it('sorts event types into the categories', () => {
     expect(categoryOf('complaint.needs_info')).toBe('verification')
-    expect(categoryOf('complaint.under_review')).toBe('approvals')
+    expect(categoryOf('complaint.under_review')).toBe('updates')
+    expect(categoryOf('duplicate_primary_closed')).toBe('approvals')
     expect(categoryOf('complaint.assigned')).toBe('assignments')
     expect(categoryOf('work_order_assigned')).toBe('assignments')
     expect(categoryOf('complaint.resolved')).toBe('resolutions')

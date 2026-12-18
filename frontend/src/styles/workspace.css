@@ -1,0 +1,167 @@
+/*
+ * Workspace theme: the signed-in app (the four portals).
+ *
+ * Charcoal sidebar, warm beige paper, one restrained teal signal, a serif for headings over a
+ * grotesque for everything else, 1px borders and small radii. The design language follows the
+ * GovEagle reference the owner supplied; none of its content or branding is used.
+ *
+ * Scope: every rule here starts with `html.cf-ws`. PortalLayout adds that class while it is on
+ * screen and removes it when it unmounts, so the landing page and the sign-in pages keep the
+ * tokens in index.css and render exactly as before. The class sits on <html>, not on a wrapper,
+ * so dialogs, menus and toasts, which Radix mounts on <body>, get the same theme.
+ *
+ * Colour pairs were chosen for WCAG 2.1 AA: text 4.5:1, interface edges and icons 3:1.
+ * This file is not in a cascade layer, so it beats Tailwind's layered utilities.
+ */
+@import '@fontsource-variable/newsreader/wght.css';
+
+html.cf-ws {
+  --cf-display: 'Newsreader Variable', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+
+  --radius: 0.25rem;
+
+  /* Paper and ink: warm off-white, beige bands, a blue-grey charcoal */
+  --background: oklch(96.8% 0.007 85);
+  --paper-2: oklch(93.8% 0.011 85);
+  --foreground: oklch(25% 0.03 240);
+  --card: oklch(99.2% 0.003 85);
+  --card-foreground: oklch(25% 0.03 240);
+  --popover: oklch(99.2% 0.003 85);
+  --popover-foreground: oklch(25% 0.03 240);
+  --muted: oklch(94.5% 0.009 85);
+  --muted-foreground: oklch(44% 0.025 240);
+
+  /* One teal signal */
+  --primary: oklch(49% 0.09 187);
+  --primary-foreground: oklch(98.5% 0.005 180);
+  --primary-hover: oklch(41% 0.08 187);
+  --secondary: oklch(93.5% 0.03 178);
+  --secondary-foreground: oklch(30% 0.05 195);
+  --accent: oklch(93.5% 0.03 178);
+  --accent-foreground: oklch(30% 0.05 195);
+
+  /* The charcoal sidebar, and mint, the accent on it */
+  --ink: oklch(27% 0.03 240);
+  --ink-foreground: oklch(96% 0.01 180);
+  --ink-muted: oklch(76% 0.02 230);
+  --signal: oklch(86% 0.08 178);
+  --signal-foreground: oklch(25% 0.03 240);
+  --saffron: oklch(52% 0.11 65);
+
+  --destructive: oklch(48% 0.16 28);
+  --destructive-foreground: oklch(98% 0.006 85);
+  --border: oklch(89% 0.01 85);
+  --input: oklch(62% 0.02 240);
+  --ring: oklch(49% 0.09 187);
+
+  --chart-1: oklch(52% 0.09 187);
+  --chart-grid: oklch(90% 0.008 85);
+  --map-critical: oklch(46% 0.17 28);
+  --map-high: oklch(58% 0.135 60);
+  --map-medium: oklch(47% 0.12 250);
+  --map-low: oklch(47% 0.09 170);
+  --map-unset: oklch(55% 0.02 240);
+
+  --tone-neutral: oklch(93% 0.01 240);
+  --tone-neutral-foreground: oklch(33% 0.03 240);
+  --tone-info: oklch(93% 0.03 245);
+  --tone-info-foreground: oklch(35% 0.1 250);
+  --tone-progress: oklch(93% 0.035 185);
+  --tone-progress-foreground: oklch(33% 0.07 195);
+  --tone-warning: oklch(93% 0.06 85);
+  --tone-warning-foreground: oklch(38% 0.09 65);
+  --tone-success: oklch(92% 0.05 150);
+  --tone-success-foreground: oklch(32% 0.08 150);
+  --tone-danger: oklch(93% 0.035 28);
+  --tone-danger-foreground: oklch(38% 0.14 28);
+
+  scrollbar-color: var(--input) var(--paper-2);
+}
+
+/* Type: a serif for headings, kept light, over the existing grotesque */
+html.cf-ws :is(h1, h2, h3, h4),
+html.cf-ws .font-heading {
+  font-family: var(--cf-display);
+  font-weight: 500;
+  letter-spacing: -0.015em;
+}
+
+/* Shape: small radii and 1px edges instead of pills and soft shadows */
+html.cf-ws [data-slot='button'] {
+  border-radius: var(--radius);
+}
+
+html.cf-ws [data-slot='badge'] {
+  border-radius: 0.1875rem;
+  font-size: 0.8125rem;
+}
+
+html.cf-ws [data-slot='button'][data-variant='outline'] {
+  border-color: var(--border);
+  background: var(--card);
+}
+
+html.cf-ws [data-slot='button'][data-variant='outline']:hover {
+  border-color: var(--input);
+  background: var(--secondary);
+}
+
+/* Tables: a quiet beige head, hairline rows, a mint wash under the pointer */
+html.cf-ws [data-slot='table-header'] {
+  background: var(--paper-2);
+}
+
+html.cf-ws [data-slot='table-head'] {
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+}
+
+html.cf-ws [data-slot='table-row']:hover {
+  background: color-mix(in oklab, var(--secondary) 55%, transparent);
+}
+
+/* Workspace chrome used by PortalLayout */
+html.cf-ws .ws-nav-link {
+  position: relative;
+  display: flex;
+  min-height: 2.5rem;
+  align-items: center;
+  gap: 0.75rem;
+  border-radius: var(--radius);
+  padding-inline: 0.75rem;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+html.cf-ws .ws-nav-link:hover {
+  background: color-mix(in oklab, var(--ink-foreground) 9%, transparent);
+  color: var(--ink-foreground);
+}
+
+html.cf-ws .ws-nav-link[aria-current='page'] {
+  background: var(--card);
+  color: var(--foreground);
+}
+
+html.cf-ws .ws-nav-link:focus-visible,
+html.cf-ws .ws-side-button:focus-visible {
+  outline: 3px solid var(--signal);
+  outline-offset: 2px;
+}
+
+html.cf-ws .ws-side-button {
+  border-radius: var(--radius);
+  color: var(--ink-muted);
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+html.cf-ws .ws-side-button:hover {
+  background: color-mix(in oklab, var(--ink-foreground) 9%, transparent);
+  color: var(--ink-foreground);
+}

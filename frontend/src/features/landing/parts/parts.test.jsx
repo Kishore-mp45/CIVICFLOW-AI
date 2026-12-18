@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { render, renderHook, screen } from '@testing-library/react'
 import { useRef } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -7,121 +7,11 @@ import { useTimeline } from '@/components/motion/useTimeline'
 import { AssessmentPanel } from './AssessmentPanel'
 import { ConceptBadge } from './ConceptBadge'
 import { ConnectorPath } from './ConnectorPath'
-import { FilmControls } from './FilmControls'
 import { ReviewIndicator } from './ReviewIndicator'
 import { SectionHeading } from './SectionHeading'
+import { useReplayOnView } from './useReplayOnView'
 
-function fakeTimeline(overrides = {}) {
-  return {
-    status: 'playing',
-    duration: 11000,
-    reduced: false,
-    toggle: vi.fn(),
-    replay: vi.fn(),
-    pause: vi.fn(),
-    play: vi.fn(),
-    seek: vi.fn(),
-    onFrame: vi.fn(() => () => {}),
-    ...overrides,
-  }
-}
-
-describe('FilmControls', () => {
-  it('offers pause while playing, and play otherwise', () => {
-    const { rerender } = render(<FilmControls timeline={fakeTimeline()} />)
-    expect(screen.getByRole('button', { name: 'Pause animation' })).toBeInTheDocument()
-
-    rerender(<FilmControls timeline={fakeTimeline({ status: 'paused' })} />)
-    expect(screen.getByRole('button', { name: 'Play animation' })).toBeInTheDocument()
-  })
-
-  it('wires the play/pause and replay buttons', () => {
-    const timeline = fakeTimeline()
-    render(<FilmControls timeline={timeline} />)
-
-    fireEvent.click(screen.getByRole('button', { name: 'Pause animation' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Replay animation' }))
-
-    expect(timeline.toggle).toHaveBeenCalledTimes(1)
-    expect(timeline.replay).toHaveBeenCalledTimes(1)
-  })
-
-  it('seeks to the matching moment when the scrubber moves', () => {
-    const timeline = fakeTimeline()
-    render(<FilmControls timeline={timeline} />)
-    const scrubber = screen.getByRole('slider', { name: 'Animation progress' })
-
-    fireEvent.change(scrubber, { target: { value: '500' } })
-    expect(timeline.seek).toHaveBeenLastCalledWith(5500)
-
-    fireEvent.change(scrubber, { target: { value: '0' } })
-    expect(timeline.seek).toHaveBeenLastCalledWith(0)
-
-    fireEvent.change(scrubber, { target: { value: '1000' } })
-    expect(timeline.seek).toHaveBeenLastCalledWith(11000)
-  })
-
-  it('follows the film: the scrubber, its spoken value and the clock', () => {
-    const timeline = fakeTimeline()
-    render(<FilmControls timeline={timeline} />)
-    const onFrame = timeline.onFrame.mock.calls[0][0]
-    const scrubber = screen.getByRole('slider', { name: 'Animation progress' })
-
-    act(() => onFrame({ time: 5500, duration: 11000 }))
-
-    expect(scrubber.value).toBe('500')
-    expect(scrubber).toHaveAttribute('aria-valuetext', '0:06 of 0:11')
-    expect(scrubber.style.getPropertyValue('--cf-scrub')).toBe('50.00%')
-    expect(screen.getByText('0:06 / 0:11')).toBeInTheDocument()
-  })
-
-  it('pauses while dragging and resumes afterwards if it was playing', () => {
-    const timeline = fakeTimeline()
-    const { rerender } = render(<FilmControls timeline={timeline} />)
-    const scrubber = screen.getByRole('slider', { name: 'Animation progress' })
-
-    fireEvent.pointerDown(scrubber)
-    expect(timeline.pause).toHaveBeenCalledTimes(1)
-
-    rerender(<FilmControls timeline={{ ...timeline, status: 'paused' }} />)
-    fireEvent.pointerUp(scrubber)
-    expect(timeline.play).toHaveBeenCalledTimes(1)
-  })
-
-  it('does not resume after a drag that was started while paused', () => {
-    const timeline = fakeTimeline({ status: 'paused' })
-    render(<FilmControls timeline={timeline} />)
-    const scrubber = screen.getByRole('slider', { name: 'Animation progress' })
-
-    fireEvent.pointerDown(scrubber)
-    fireEvent.pointerUp(scrubber)
-
-    expect(timeline.play).not.toHaveBeenCalled()
-  })
-
-  it('does not restart the film when a drag ends on the last frame', () => {
-    const timeline = fakeTimeline()
-    const { rerender } = render(<FilmControls timeline={timeline} />)
-    const scrubber = screen.getByRole('slider', { name: 'Animation progress' })
-
-    fireEvent.pointerDown(scrubber)
-    rerender(<FilmControls timeline={{ ...timeline, status: 'ended' }} />)
-    fireEvent.pointerUp(scrubber)
-
-    expect(timeline.play).not.toHaveBeenCalled()
-  })
-
-  it.each([
-    ['reduced motion', { reduced: true }],
-    ['an unsupported browser', { status: 'unsupported' }],
-    ['nothing to play', { duration: 0 }],
-  ])('shows nothing for %s', (_label, overrides) => {
-    render(<FilmControls timeline={fakeTimeline(overrides)} />)
-    expect(screen.queryByRole('group', { name: 'Animation controls' })).not.toBeInTheDocument()
-  })
-})
-
-describe('useTimeline with FilmControls', () => {
+describe('useTimeline on a landing film', () => {
   // A stand-in for a CSS animation, so the real browser API is not needed.
   const fakeAnimation = (endTime) => ({
     animationName: 'cf-rise',
@@ -143,7 +33,7 @@ describe('useTimeline with FilmControls', () => {
     const timeline = useTimeline(rootRef)
     return (
       <div ref={rootRef} data-testid="film">
-        <FilmControls timeline={timeline} />
+        <span>{timeline.status}</span>
       </div>
     )
   }
@@ -161,18 +51,12 @@ describe('useTimeline with FilmControls', () => {
     vi.unstubAllGlobals()
   })
 
-  it('autoplays, then pauses and scrubs through the real controls', () => {
+  it('plays by itself, with no buttons or slider to operate', () => {
     render(<Film />)
+
     expect(screen.getByTestId('film')).toHaveAttribute('data-cf-timeline', 'playing')
-
-    fireEvent.click(screen.getByRole('button', { name: 'Pause animation' }))
-    expect(screen.getByTestId('film')).toHaveAttribute('data-cf-timeline', 'paused')
-    expect(screen.getByRole('button', { name: 'Play animation' })).toBeInTheDocument()
-
-    fireEvent.change(screen.getByRole('slider', { name: 'Animation progress' }), {
-      target: { value: '250' },
-    })
-    expect(animations.map((a) => a.currentTime)).toEqual([1000, 1000])
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.queryByRole('slider')).not.toBeInTheDocument()
   })
 
   it('rests on the final frame, with no controls, under reduced motion', () => {
@@ -185,7 +69,6 @@ describe('useTimeline with FilmControls', () => {
 
     expect(screen.getByTestId('film')).toHaveAttribute('data-cf-timeline', 'ended')
     expect(animations.map((a) => a.currentTime)).toEqual([4000, 4000])
-    expect(screen.queryByRole('group', { name: 'Animation controls' })).not.toBeInTheDocument()
   })
 
   it('falls back to the finished frame when the browser cannot drive animations', () => {
@@ -193,7 +76,39 @@ describe('useTimeline with FilmControls', () => {
     render(<Film />)
 
     expect(screen.getByTestId('film')).toHaveAttribute('data-cf-timeline', 'unsupported')
-    expect(screen.queryByRole('group', { name: 'Animation controls' })).not.toBeInTheDocument()
+  })
+})
+
+describe('useReplayOnView', () => {
+  const setup = (inView, overrides = {}) => {
+    const timeline = { status: 'ended', reduced: false, replay: vi.fn(), ...overrides }
+    const hook = renderHook(({ visible }) => useReplayOnView(visible, timeline), {
+      initialProps: { visible: inView },
+    })
+    return { timeline, ...hook }
+  }
+
+  it('plays a finished film again when it scrolls back into view', () => {
+    const { timeline, rerender } = setup(false)
+    rerender({ visible: true })
+    expect(timeline.replay).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not loop a film that ends while it is still in view', () => {
+    const { timeline } = setup(true)
+    expect(timeline.replay).not.toHaveBeenCalled()
+  })
+
+  it('leaves a film that is still playing alone', () => {
+    const { timeline, rerender } = setup(false, { status: 'playing' })
+    rerender({ visible: true })
+    expect(timeline.replay).not.toHaveBeenCalled()
+  })
+
+  it('does nothing under reduced motion', () => {
+    const { timeline, rerender } = setup(false, { reduced: true })
+    rerender({ visible: true })
+    expect(timeline.replay).not.toHaveBeenCalled()
   })
 })
 

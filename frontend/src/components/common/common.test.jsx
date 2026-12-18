@@ -279,3 +279,107 @@ describe('ConfirmDialog', () => {
     expect(onOpenChange).not.toHaveBeenCalled()
   })
 })
+
+describe('dialog focus', () => {
+  // Most dialogs open from state, with no trigger, so the dialog itself must remember who
+  // opened it. Without that, focus fell to the top of the page on close.
+  function Opener({ removeOpenerOnConfirm = false }) {
+    const [open, setOpen] = useState(false)
+    const [gone, setGone] = useState(false)
+    return (
+      <main id="main-content" tabIndex={-1}>
+        {gone ? null : (
+          <button type="button" onClick={() => setOpen(true)}>
+            Deactivate user
+          </button>
+        )}
+        <ConfirmDialog
+          open={open}
+          onOpenChange={setOpen}
+          title="Deactivate this user?"
+          confirmLabel="Deactivate"
+          onConfirm={() => {
+            if (removeOpenerOnConfirm) setGone(true)
+            setOpen(false)
+          }}
+        />
+      </main>
+    )
+  }
+
+  it('returns focus to the control that opened it, after Escape or Cancel', async () => {
+    render(<Opener />)
+    const opener = screen.getByRole('button', { name: 'Deactivate user' })
+
+    await userEvent.click(opener)
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(opener).toHaveFocus()
+
+    await userEvent.click(opener)
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(opener).toHaveFocus()
+  })
+
+  it('returns focus to a button that disabled itself while it worked', async () => {
+    // Like "Reset code": the button is disabled while the code is issued, so the browser
+    // takes focus away from it before the dialog opens.
+    function BusyOpener() {
+      const [open, setOpen] = useState(false)
+      const [busy, setBusy] = useState(false)
+      return (
+        <main id="main-content" tabIndex={-1}>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={async (event) => {
+              setBusy(true)
+              event.currentTarget.blur()
+              await Promise.resolve()
+              setOpen(true)
+              setBusy(false)
+            }}
+          >
+            Reset code
+          </button>
+          <ConfirmDialog
+            open={open}
+            onOpenChange={setOpen}
+            title="Code issued"
+            onConfirm={() => {}}
+          />
+        </main>
+      )
+    }
+    render(<BusyOpener />)
+    const opener = screen.getByRole('button', { name: 'Reset code' })
+    await userEvent.click(opener)
+    await screen.findByRole('dialog')
+    await userEvent.keyboard('{Escape}')
+    expect(opener).toHaveFocus()
+  })
+
+  it('goes to the main content when the opener has gone', async () => {
+    render(<Opener removeOpenerOnConfirm />)
+    await userEvent.click(screen.getByRole('button', { name: 'Deactivate user' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Deactivate' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.getElementById('main-content')).toHaveFocus()
+  })
+})
+
+describe('DataTable wrapping', () => {
+  it('lets cell text wrap so columns can shrink instead of being cut off', () => {
+    render(
+      <DataTable
+        caption="Complaints"
+        columns={[{ key: 'text', header: 'Problem' }]}
+        rows={[{ id: 1, text: 'A long description' }]}
+        getRowId={(row) => row.id}
+      />,
+    )
+    expect(screen.getByRole('cell', { name: 'A long description' })).toHaveClass(
+      'whitespace-normal',
+    )
+  })
+})

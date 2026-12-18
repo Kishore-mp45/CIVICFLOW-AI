@@ -6,26 +6,24 @@ import {
   PanelLeftOpenIcon,
   XIcon,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 
 import { getUnreadNotificationCount } from '@/api/analytics'
 import { ROLE_LABELS, homePathFor, portalsFor } from '@/auth/roles'
 import { useAuth } from '@/auth/useAuth'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { NotificationBell } from '@/components/notifications/NotificationBell'
 import { cn } from '@/lib/utils'
+
+import '@/styles/workspace.css'
 
 import { Brand } from './Brand'
 import { PORTAL_ICONS, SECTIONS } from './navigation'
 import { SkipLink } from './SkipLink'
 
-function navClass({ isActive }) {
-  return cn(
-    'flex min-h-11 items-center gap-3 rounded-full px-4 text-[0.95rem] font-medium text-muted-foreground transition-colors hover:bg-card hover:text-foreground',
-    isActive && 'bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground',
-  )
+function navClass() {
+  return 'ws-nav-link'
 }
 
 const SIDEBAR_KEY = 'civicflow.sidebar'
@@ -47,10 +45,18 @@ export function PortalLayout() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(readCollapsed)
   const { pathname } = useLocation()
+
+  // The workspace theme (styles/workspace.css) applies only while this layout is on screen.
+  useLayoutEffect(() => {
+    document.documentElement.classList.add('cf-ws')
+    return () => document.documentElement.classList.remove('cf-ws')
+  }, [])
+
   const current =
     portals.find((portal) => pathname.startsWith(portal.path)) ??
     portals.find((portal) => portal.path === homePathFor(user.role))
   const sections = SECTIONS[current?.key] ?? []
+  const currentSection = sections.find((item) => pathname.startsWith(item.to))
 
   useEffect(() => {
     let active = true
@@ -97,14 +103,14 @@ export function PortalLayout() {
       <SkipLink />
       <header
         className={cn(
-          'border-b bg-paper-2 text-foreground lg:sticky lg:top-0 lg:flex lg:h-svh lg:shrink-0 lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:border-r lg:border-b-0',
-          collapsed ? 'lg:w-20' : 'lg:w-64',
+          'border-b border-ink bg-ink text-ink-foreground lg:sticky lg:top-0 lg:flex lg:h-svh lg:shrink-0 lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:border-b-0',
+          collapsed ? 'lg:w-20' : 'lg:w-60',
         )}
       >
         <button
           type="button"
           className={cn(
-            'mt-3 flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-card max-lg:hidden',
+            'ws-side-button mt-3 flex size-10 shrink-0 items-center justify-center max-lg:hidden',
             collapsed ? 'self-center' : 'mr-3 self-end',
           )}
           aria-expanded={!collapsed}
@@ -125,12 +131,14 @@ export function PortalLayout() {
             collapsed && 'lg:flex-col lg:px-0',
           )}
         >
-          <Brand to={homePathFor(user.role)} className={cn(collapsed && 'lg:[&>span]:sr-only')} />
+          <Brand
+            to={homePathFor(user.role)}
+            className={cn('text-ink-foreground', collapsed && 'lg:[&>span]:sr-only')}
+          />
           <div className="flex items-center gap-1">
-            <NotificationBell unreadCount={unreadCount} onChanged={announceChange} />
             <button
               type="button"
-              className="flex size-11 items-center justify-center rounded-full hover:bg-card lg:hidden"
+              className="ws-side-button flex size-11 items-center justify-center lg:hidden"
               aria-expanded={menuOpen}
               aria-controls="app-menu"
               aria-label={menuOpen ? 'Close menu' : 'Open menu'}
@@ -191,7 +199,7 @@ export function PortalLayout() {
 
           {sections.length > 0 ? (
             <nav aria-label="Sections">
-              <p className={cn('px-4 pb-2 text-sm font-medium text-muted-foreground', hidden)}>
+              <p className={cn('px-3 pb-2 text-sm font-medium text-ink-muted', hidden)}>
                 {current.key === 'citizen' ? 'Actions' : current.label}
               </p>
               <ul className="flex flex-col gap-1">
@@ -207,48 +215,62 @@ export function PortalLayout() {
             </nav>
           ) : null}
 
-          <div className="mt-auto flex flex-col gap-3 border-t pt-4">
-            <div
+          <div className="mt-auto border-t border-ink-foreground/15 pt-3">
+            <button
+              type="button"
               className={cn(
-                'flex items-center gap-3 px-2',
-                collapsed && 'lg:justify-center lg:px-0',
-              )}
-            >
-              <span
-                aria-hidden="true"
-                className="flex size-9 shrink-0 items-center justify-center rounded-full bg-ink font-heading font-semibold text-ink-foreground uppercase"
-              >
-                {user.email.slice(0, 1)}
-              </span>
-              <div className={cn('min-w-0 text-sm leading-tight', hidden)}>
-                <p className="truncate font-medium" title={user.email}>
-                  {user.email}
-                </p>
-                <p className="text-muted-foreground">{ROLE_LABELS[user.role] ?? user.role}</p>
-              </div>
-            </div>
-            <Button
-              variant="ghost"
-              className={cn(
-                'justify-start text-muted-foreground hover:bg-card hover:text-foreground',
+                'ws-nav-link w-full cursor-pointer',
                 collapsed && 'lg:justify-center lg:px-0',
               )}
               title={hint('Sign out')}
               onClick={logout}
             >
-              <LogOutIcon aria-hidden="true" data-icon="inline-start" />
+              <LogOutIcon aria-hidden="true" className="size-4.5 shrink-0" />
               <span className={cn(hidden)}>Sign out</span>
-            </Button>
+            </button>
           </div>
         </div>
       </header>
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className="mx-auto w-full max-w-6xl min-w-0 flex-1 px-4 py-6 outline-none sm:px-6 sm:py-8 lg:px-10 lg:py-10"
-      >
-        <Outlet />
-      </main>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="sticky top-0 z-20 flex min-h-14 items-center justify-between gap-4 border-b bg-background px-4 sm:px-6 lg:px-10">
+          <p className="min-w-0 truncate text-sm text-muted-foreground" aria-label="Where you are">
+            <span>{current?.label}</span>
+            {currentSection ? (
+              <>
+                <span aria-hidden="true" className="px-2">
+                  /
+                </span>
+                <span className="font-medium text-foreground">{currentSection.label}</span>
+              </>
+            ) : null}
+          </p>
+          <div className="flex shrink-0 items-center gap-3">
+            <NotificationBell unreadCount={unreadCount} onChanged={announceChange} />
+            <span aria-hidden="true" className="h-6 w-px bg-border" />
+            <div className="flex items-center gap-3">
+              <span
+                aria-hidden="true"
+                className="flex size-9 shrink-0 items-center justify-center rounded-sm bg-ink font-heading font-medium text-ink-foreground uppercase"
+              >
+                {user.email.slice(0, 1)}
+              </span>
+              <div className="min-w-0 text-sm leading-tight max-sm:hidden">
+                <p className="max-w-52 truncate font-medium" title={user.email}>
+                  {user.email}
+                </p>
+                <p className="text-muted-foreground">{ROLE_LABELS[user.role] ?? user.role}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="mx-auto w-full max-w-6xl min-w-0 flex-1 px-4 py-6 outline-none sm:px-6 sm:py-8 lg:px-10 lg:py-10"
+        >
+          <Outlet />
+        </main>
+      </div>
     </div>
   )
 }
