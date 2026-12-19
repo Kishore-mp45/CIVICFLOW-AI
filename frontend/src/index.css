@@ -217,10 +217,16 @@
 }
 
 /*
- * Data tables become a stack of cards on phones, so no column is cut off.
+ * Data tables become a stack of cards when their own space is narrow (a phone, or a laptop
+ * with the sidebar open), so no column is cut off. The table's width decides, not the
+ * screen's, because the sidebar takes part of the screen.
  * DataTable sets explicit table roles, which keeps the meaning when `display` changes.
  */
-@media (max-width: 639px) {
+.stack-table {
+  container-type: inline-size;
+}
+
+@container (max-width: 47.99rem) {
   .stack-table thead {
     position: absolute;
     width: 1px;

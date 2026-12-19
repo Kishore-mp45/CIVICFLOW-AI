@@ -40,8 +40,19 @@ function MapRecenter({ latitude, longitude }) {
  * warning when the pin falls outside the supported boundary.
  * `value` is { latitude, longitude, source, accuracy, addressText } or null.
  */
+function coordinateProblem(text, limit, name) {
+  if (!text) return undefined
+  const number = Number(text)
+  if (!Number.isFinite(number)) return `Enter the ${name} as a number, for example 12.97.`
+  if (Math.abs(number) > limit) {
+    return `Enter a ${name} between -${limit} and ${limit}. The pin has not moved.`
+  }
+  return undefined
+}
+
 export function LocationPicker({ value, onChange, error }) {
   const searchInputId = useId()
+  const errorId = useId()
   const [locating, setLocating] = useState(false)
   const [notice, setNotice] = useState(null)
   const [searchQuery, setSearchQuery] = useState('')
@@ -53,6 +64,7 @@ export function LocationPicker({ value, onChange, error }) {
   // Text typed before there is a pin, and coordinates still being typed. Neither places a pin.
   const [draftAddress, setDraftAddress] = useState('')
   const [draftCoords, setDraftCoords] = useState({})
+  const [coordErrors, setCoordErrors] = useState({})
   // True when the address came from the geocoder, so it must be replaced if the pin moves.
   const autoAddressRef = useRef(false)
 
@@ -88,6 +100,7 @@ export function LocationPicker({ value, onChange, error }) {
   function pick(position, source, accuracy = null, foundAddress = '') {
     setNotice(null)
     setDraftCoords({})
+    setCoordErrors({})
     const current = latestValueRef.current
     const typedAddress = autoAddressRef.current ? '' : (current?.addressText ?? draftAddress)
     const addressText = typedAddress || foundAddress
@@ -175,14 +188,25 @@ export function LocationPicker({ value, onChange, error }) {
   }
 
   // Applied when the person leaves the field or presses Enter, so "12." can still be typed.
+  // A value that cannot be a place is explained, never silently ignored.
   function commitCoordinates() {
     const latitude = coordinateText('latitude').trim()
     const longitude = coordinateText('longitude').trim()
-    if (!latitude || !longitude) return
+    const found = {
+      latitude: coordinateProblem(latitude, 90, 'latitude'),
+      longitude: coordinateProblem(longitude, 180, 'longitude'),
+    }
+    setCoordErrors(found)
+    if (found.latitude || found.longitude || !latitude || !longitude) return
     const next = { latitude: Number(latitude), longitude: Number(longitude) }
     if (!isValidPosition(next)) return
     if (value && next.latitude === value.latitude && next.longitude === value.longitude) return
     pick(next, 'map_pin')
+  }
+
+  function changeCoordinate(field, text) {
+    setDraftCoords({ ...draftCoords, [field]: text })
+    setCoordErrors((current) => ({ ...current, [field]: undefined }))
   }
 
   function commitOnEnter(event) {
@@ -205,12 +229,20 @@ export function LocationPicker({ value, onChange, error }) {
         pin before you send.
       </p>
 
+      {error ? (
+        <p id={errorId} role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
+
       <Field>
         <FieldLabel htmlFor={searchInputId}>Search address or landmark</FieldLabel>
         <div className="flex gap-2">
           <Input
             id={searchInputId}
             type="search"
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? errorId : undefined}
             value={searchQuery}
             placeholder="e.g. Main Market Road"
             onChange={(event) => setSearchQuery(event.target.value)}
@@ -301,7 +333,8 @@ export function LocationPicker({ value, onChange, error }) {
           name="latitude"
           inputMode="decimal"
           value={coordinateText('latitude')}
-          onChange={(event) => setDraftCoords({ ...draftCoords, latitude: event.target.value })}
+          error={coordErrors.latitude}
+          onChange={(event) => changeCoordinate('latitude', event.target.value)}
           onBlur={commitCoordinates}
           onKeyDown={commitOnEnter}
         />
@@ -310,7 +343,8 @@ export function LocationPicker({ value, onChange, error }) {
           name="longitude"
           inputMode="decimal"
           value={coordinateText('longitude')}
-          onChange={(event) => setDraftCoords({ ...draftCoords, longitude: event.target.value })}
+          error={coordErrors.longitude}
+          onChange={(event) => changeCoordinate('longitude', event.target.value)}
           onBlur={commitCoordinates}
           onKeyDown={commitOnEnter}
         />
@@ -331,11 +365,11 @@ export function LocationPicker({ value, onChange, error }) {
               ? 'Pin is outside the service area'
               : 'Boundary is unclear'}
           </AlertTitle>
+          {/* The server's own message is written for staff, so citizens get plain words. */}
           <AlertDescription>
-            {activeJurisdiction.message ||
-              (activeJurisdiction.status === 'outside'
-                ? 'This location appears to be outside the supported boundary. You can still submit your complaint.'
-                : 'We could not confirm the exact boundary for this pin. You can still submit your complaint.')}
+            {activeJurisdiction.status === 'outside'
+              ? 'This location appears to be outside the supported boundary. You can still submit your complaint.'
+              : 'We could not confirm the exact boundary for this pin. You can still submit your complaint.'}
           </AlertDescription>
         </Alert>
       ) : null}
@@ -364,12 +398,6 @@ export function LocationPicker({ value, onChange, error }) {
             <p className="text-muted-foreground">Area: {activeJurisdiction.area_name}</p>
           ) : null}
         </div>
-      ) : null}
-
-      {error ? (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
       ) : null}
     </fieldset>
   )

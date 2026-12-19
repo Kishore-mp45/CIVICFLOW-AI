@@ -12,6 +12,7 @@ import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui
 import { Textarea } from '@/components/ui/textarea'
 import { AttachmentSection } from '@/features/complaints/AttachmentSection'
 import { VoiceRecorder } from '@/features/complaints/VoiceRecorder'
+import { useFocusFirstError } from '@/hooks/useFocusFirstError'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { MAX_DESCRIPTION, UPLOAD_LIMITS, checkFiles, kindOf } from '@/utils/uploadLimits'
 
@@ -71,6 +72,8 @@ export default function NewComplaintPage() {
   const [submitting, setSubmitting] = useState(false)
   const [recording, setRecording] = useState(false)
   const [consent, setConsent] = useState(false)
+  const formRef = useRef(null)
+  useFocusFirstError(formRef, errors)
 
   useEffect(() => {
     fetchCategories()
@@ -90,6 +93,8 @@ export default function NewComplaintPage() {
 
   function removeFile(file) {
     setFiles((current) => current.filter((item) => item !== file))
+    // A file-limit message is about the files as they were; it no longer applies.
+    setErrors((e) => ({ ...e, files: undefined }))
   }
 
   async function handleSubmit(event) {
@@ -146,7 +151,7 @@ export default function NewComplaintPage() {
           Tell us what is wrong and where. You get a reference number to follow it.
         </p>
       </div>
-      <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-6">
+      <form ref={formRef} onSubmit={handleSubmit} noValidate className="flex flex-col gap-6">
         {formError ? (
           <Alert variant="danger" role="alert">
             <CircleAlertIcon aria-hidden="true" />
@@ -199,6 +204,9 @@ export default function NewComplaintPage() {
           >
             {kind === 'audio' ? (
               <VoiceRecorder
+                // Starts afresh when a recording is added or removed, so an old microphone
+                // message does not stay on screen.
+                key={files.some((file) => kindOf(file) === 'audio') ? 'has-audio' : 'no-audio'}
                 onRecorded={(file) => addFiles(kind, [file])}
                 onRecordingChange={setRecording}
                 disabled={files.some((file) => kindOf(file) === 'audio')}

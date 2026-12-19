@@ -47,17 +47,29 @@ export default function MyComplaintsPage() {
       key: 'description',
       header: 'Problem',
       cell: (c) => (
-        <span className="line-clamp-2 max-w-md">{c.description || 'Sent with files only'}</span>
+        <span className="line-clamp-2 max-w-md wrap-anywhere">
+          {c.description || 'Sent with files only'}
+        </span>
       ),
     },
     { key: 'status', header: 'Status', cell: (c) => <StatusBadge status={c.status} /> },
-    { key: 'created_at', header: 'Sent', cell: (c) => formatDateTime(c.created_at) },
+    {
+      key: 'created_at',
+      header: 'Sent',
+      cell: (c) => <span className="whitespace-nowrap">{formatDateTime(c.created_at)}</span>,
+    },
   ]
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl">My complaints</h1>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-col gap-1.5">
+          <h1 className="text-2xl">My complaints</h1>
+          <p className="max-w-2xl text-muted-foreground">
+            Every problem you have reported, with where it stands now. Open one to see its full
+            timeline.
+          </p>
+        </div>
         <Button asChild>
           <Link to="/citizen/new">
             <PlusIcon aria-hidden="true" data-icon="inline-start" />
@@ -69,6 +81,12 @@ export default function MyComplaintsPage() {
         <ErrorState error={error} onRetry={() => setParams({ page: String(page) })} />
       ) : (
         <>
+          {data ? (
+            <p className="-mb-3 text-sm text-muted-foreground" aria-live="polite">
+              <span className="font-medium text-foreground tabular-nums">{data.total}</span>{' '}
+              {data.total === 1 ? 'complaint' : 'complaints'}
+            </p>
+          ) : null}
           <DataTable
             caption="Your complaints"
             columns={columns}

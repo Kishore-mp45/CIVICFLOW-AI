@@ -1,4 +1,5 @@
-import { apiClient } from './client'
+import { CSRF_COOKIE_NAME, apiClient, readCookie } from './client'
+import { ApiError } from './errors'
 
 /*
  * Authentication endpoints (contract: IMPLEMENTATION_PLAN.md, Section 4.5).
@@ -7,8 +8,17 @@ import { apiClient } from './client'
  */
 const EXPECT_401 = { skipUnauthorizedHandler: true }
 
-/** Returns the signed-in user: { id, email, role, department_id }. */
+/**
+ * Returns the signed-in user: { id, email, role, department_id }.
+ * The server sets the readable CSRF cookie together with the login cookie, with the same
+ * lifetime, and removes both at sign-out. Without it there is no session to ask about, so
+ * the request is skipped: a visitor on a public page gets no failed request (and no red 401
+ * in the browser console). The answer is the same "signed out" 401 the server would give.
+ */
 export async function fetchCurrentUser() {
+  if (!readCookie(CSRF_COOKIE_NAME)) {
+    throw new ApiError({ status: 401, code: 'not_authenticated', message: 'Not signed in.' })
+  }
   const { data } = await apiClient.get('/auth/me', EXPECT_401)
   return data
 }

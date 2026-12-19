@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, renderHook, screen } from '@testing-library/react'
 import { useRef } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -9,8 +9,9 @@ import { ConceptBadge } from './ConceptBadge'
 import { ConnectorPath } from './ConnectorPath'
 import { ReviewIndicator } from './ReviewIndicator'
 import { SectionHeading } from './SectionHeading'
+import { useReplayOnView } from './useReplayOnView'
 
-describe('useTimeline', () => {
+describe('useTimeline on a landing film', () => {
   // A stand-in for a CSS animation, so the real browser API is not needed.
   const fakeAnimation = (endTime) => ({
     animationName: 'cf-rise',
@@ -29,8 +30,12 @@ describe('useTimeline', () => {
 
   function Film() {
     const rootRef = useRef(null)
-    useTimeline(rootRef)
-    return <div ref={rootRef} data-testid="film" />
+    const timeline = useTimeline(rootRef)
+    return (
+      <div ref={rootRef} data-testid="film">
+        <span>{timeline.status}</span>
+      </div>
+    )
   }
 
   beforeEach(() => {
@@ -46,14 +51,15 @@ describe('useTimeline', () => {
     vi.unstubAllGlobals()
   })
 
-  it('plays by itself and shows no player controls', () => {
+  it('plays by itself, with no buttons or slider to operate', () => {
     render(<Film />)
+
     expect(screen.getByTestId('film')).toHaveAttribute('data-cf-timeline', 'playing')
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
     expect(screen.queryByRole('slider')).not.toBeInTheDocument()
   })
 
-  it('rests on the final frame under reduced motion', () => {
+  it('rests on the final frame, with no controls, under reduced motion', () => {
     window.matchMedia = () => ({
       matches: true,
       addEventListener: () => {},
@@ -70,6 +76,39 @@ describe('useTimeline', () => {
     render(<Film />)
 
     expect(screen.getByTestId('film')).toHaveAttribute('data-cf-timeline', 'unsupported')
+  })
+})
+
+describe('useReplayOnView', () => {
+  const setup = (inView, overrides = {}) => {
+    const timeline = { status: 'ended', reduced: false, replay: vi.fn(), ...overrides }
+    const hook = renderHook(({ visible }) => useReplayOnView(visible, timeline), {
+      initialProps: { visible: inView },
+    })
+    return { timeline, ...hook }
+  }
+
+  it('plays a finished film again when it scrolls back into view', () => {
+    const { timeline, rerender } = setup(false)
+    rerender({ visible: true })
+    expect(timeline.replay).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not loop a film that ends while it is still in view', () => {
+    const { timeline } = setup(true)
+    expect(timeline.replay).not.toHaveBeenCalled()
+  })
+
+  it('leaves a film that is still playing alone', () => {
+    const { timeline, rerender } = setup(false, { status: 'playing' })
+    rerender({ visible: true })
+    expect(timeline.replay).not.toHaveBeenCalled()
+  })
+
+  it('does nothing under reduced motion', () => {
+    const { timeline, rerender } = setup(false, { reduced: true })
+    rerender({ visible: true })
+    expect(timeline.replay).not.toHaveBeenCalled()
   })
 })
 

@@ -8,9 +8,10 @@ export const PASSWORD_MIN_LENGTH = 8
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-export function validateEmail(value) {
+/** `missingMessage` lets a page that asks for someone else's address say so. */
+export function validateEmail(value, missingMessage = 'Enter your email address.') {
   const email = value.trim()
-  if (!email) return 'Enter your email address.'
+  if (!email) return missingMessage
   if (!EMAIL_PATTERN.test(email)) return 'Enter a valid email address, such as name@example.com.'
   return null
 }

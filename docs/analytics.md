@@ -16,13 +16,15 @@ Every figure describes the **complaints submitted in the selected date range** t
 
 Date filters are whole days and include both ends. Each chart has a data table.
 
+On the page, each bar in the status, category, department and priority lists is that row's share of all complaints in the range, so its length matches the percentage beside it. Complaints with no priority yet (`unassigned` from the API) are labelled "No priority set".
+
 ## Complaint map (`GET /api/v1/geo/complaints`)
 
-Scoped GeoJSON, filtered by status, category, priority, date range and bounding box. The page asks for up to 500 markers and says when more matched (`truncated`). Markers carry no citizen details. The page also lists the mapped complaints as text. The page does not send a bounding box.
+Scoped GeoJSON, filtered by status, category, priority, date range and bounding box. The page asks for up to 500 markers and says when more matched (`truncated`). Markers carry no citizen details. The page also lists the mapped complaints as text. The page does not send a bounding box. If "Reported from" is after "Reported to", the page says so and sends no request until a date is changed. The map moves to the markers without animation.
 
 ## Notifications (`FR-46`)
 
-The lifecycle service creates one per status change for the citizen, in the same transaction. Staff get one when linked duplicates return to review. A department's active officers are told when a work order is assigned to it, or moved to it by a staff override.
+The lifecycle service creates one per status change for the citizen, in the same transaction. The page sorts them into categories by event type; a status change, including "Under review", is a complaint update. Staff get one when linked duplicates return to review. A department's active officers are told when a work order is assigned to it, or moved to it by a staff override.
 
 ## Administration
 

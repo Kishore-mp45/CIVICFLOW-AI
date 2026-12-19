@@ -111,7 +111,7 @@ export function CitationSourceDialog({ open, onOpenChange, chunkId }) {
 
             <div
               aria-label="Cited passage"
-              className="max-h-[45vh] overflow-y-auto rounded-lg border bg-muted/40 p-4 text-sm leading-relaxed whitespace-pre-wrap text-foreground"
+              className="max-h-[45vh] overflow-y-auto rounded-lg border bg-muted/40 p-4 text-sm leading-relaxed whitespace-pre-wrap wrap-anywhere text-foreground"
             >
               {passageText || 'No passage text available.'}
             </div>

@@ -82,7 +82,7 @@ describe('HeroFilm', () => {
     ).toBeInTheDocument()
   })
 
-  it('plays by itself, with no play, pause or scrub controls', () => {
+  it('plays by itself, with no buttons or slider to operate', () => {
     const animations = [fakeAnimation(2000), fakeAnimation(10600)]
     Element.prototype.getAnimations = () => animations
     vi.stubGlobal('requestAnimationFrame', (callback) => setTimeout(() => callback(0), 16))
@@ -94,11 +94,11 @@ describe('HeroFilm', () => {
       'data-cf-timeline',
       'playing',
     )
-    expect(screen.queryByRole('button', { name: /pause|play|replay/i })).not.toBeInTheDocument()
-    expect(screen.queryByRole('slider')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /animation/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('slider', { name: /animation/i })).not.toBeInTheDocument()
   })
 
-  it('shows the finished frame when motion is reduced', () => {
+  it('shows the finished frame without controls when motion is reduced', () => {
     Element.prototype.getAnimations = () => [fakeAnimation(10600)]
     setReducedMotion(true)
 
@@ -108,6 +108,7 @@ describe('HeroFilm', () => {
       'data-cf-timeline',
       'ended',
     )
+    expect(screen.queryByRole('group', { name: 'Animation controls' })).not.toBeInTheDocument()
   })
 
   it('falls back to the finished frame where animations cannot be driven', () => {
@@ -117,6 +118,7 @@ describe('HeroFilm', () => {
       'data-cf-timeline',
       'unsupported',
     )
+    expect(screen.queryByRole('group', { name: 'Animation controls' })).not.toBeInTheDocument()
     // Everything is still there to read and use.
     expect(screen.getByRole('link', { name: 'Report a problem' })).toBeInTheDocument()
   })

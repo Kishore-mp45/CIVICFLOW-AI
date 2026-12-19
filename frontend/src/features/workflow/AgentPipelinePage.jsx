@@ -308,7 +308,7 @@ export default function AgentPipelinePage() {
 
                   <CardContent className="flex flex-col gap-3">
                     {trace.description ? (
-                      <p className="text-sm whitespace-pre-wrap text-foreground">
+                      <p className="text-sm whitespace-pre-wrap wrap-anywhere text-foreground">
                         {trace.description}
                       </p>
                     ) : null}

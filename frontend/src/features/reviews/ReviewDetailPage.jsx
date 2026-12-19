@@ -39,6 +39,7 @@ import { formatSize } from '@/utils/uploadLimits'
 import { collectErrors, validateRequired } from '@/utils/validation'
 
 import { ExtractionList } from './ExtractionList'
+import { describeReviewEdits } from './reviewEdits'
 
 const TONE_CLASSES = {
   neutral: 'bg-tone-neutral text-tone-neutral-foreground',
@@ -780,10 +781,19 @@ export default function ReviewDetailPage() {
     duplicate_candidates: duplicateCandidates = [],
     nearby_context: nearbyContext = { open: [], closed: [] },
     information_requests: informationRequests = [],
+    available_categories: availableCategories = [],
     available_departments: availableDepartments = [],
   } = detail
 
   const hazard = isHazardReview(review)
+  const editRows = describeReviewEdits(review.edits, {
+    categories: availableCategories,
+    departments: availableDepartments,
+    complaints: duplicateCandidates.map((cand) => ({
+      id: cand.candidate_id,
+      reference: cand.candidate_reference,
+    })),
+  })
   const deptById = new Map(availableDepartments.map((dept) => [dept.id, dept.name]))
   const citationById = new Map(citations.map((item) => [item.chunk_id, item]))
 
@@ -914,10 +924,18 @@ export default function ReviewDetailPage() {
                 <span className="font-medium">Reason:</span> {review.decision_reason}
               </p>
             ) : null}
-            {review.edits && Object.keys(review.edits).length > 0 ? (
-              <pre className="overflow-x-auto rounded-md border bg-muted/40 p-3 text-xs">
-                {JSON.stringify(review.edits, null, 2)}
-              </pre>
+            {editRows.length > 0 ? (
+              <div className="flex flex-col gap-2">
+                <p className="font-medium">Changes made</p>
+                <dl className="grid gap-x-4 gap-y-1.5 rounded-md border bg-muted/40 p-3 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)]">
+                  {editRows.map((row, index) => (
+                    <div key={`${row.label}-${index}`} className="contents">
+                      <dt className="text-muted-foreground">{row.label}</dt>
+                      <dd className="whitespace-pre-wrap wrap-anywhere">{row.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
             ) : null}
           </CardContent>
         </Card>
@@ -956,7 +974,7 @@ export default function ReviewDetailPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
-            <p className="text-sm whitespace-pre-wrap">
+            <p className="text-sm whitespace-pre-wrap wrap-anywhere">
               {complaint.description ||
                 'Submitted with uploaded files only (no written description).'}
             </p>
@@ -967,7 +985,9 @@ export default function ReviewDetailPage() {
               <div className="flex items-start gap-2">
                 <MapPinIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
                 <div>
-                  <p className="font-medium">{complaint.address_text || 'Address not provided'}</p>
+                  <p className="font-medium wrap-anywhere">
+                    {complaint.address_text || 'Address not provided'}
+                  </p>
                   <p className="text-xs text-muted-foreground">
                     Coordinates: {complaint.latitude.toFixed(5)}, {complaint.longitude.toFixed(5)} ·
                     Source: {formatCode(complaint.location_source)}
@@ -1342,8 +1362,8 @@ export default function ReviewDetailPage() {
                       </Badge>
                     ) : null}
                   </div>
-                  <p className="font-medium">{resolutionAgent.title}</p>
-                  <p className="whitespace-pre-wrap text-muted-foreground">
+                  <p className="font-medium wrap-anywhere">{resolutionAgent.title}</p>
+                  <p className="whitespace-pre-wrap wrap-anywhere text-muted-foreground">
                     {resolutionAgent.summary}
                   </p>
                   {resolutionAgent.recommended_actions?.length ? (

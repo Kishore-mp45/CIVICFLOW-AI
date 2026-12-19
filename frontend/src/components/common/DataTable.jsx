@@ -9,12 +9,14 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { cn } from '@/lib/utils'
 
 /**
  * A simple, accessible table.
  * `columns` is a list of { key, header, cell?(row), className? }.
  * It shows placeholder rows while loading and an empty state when there are no rows.
- * On phones each row is shown as a card, with the column name beside each value.
+ * When the table's space is narrow (under 48rem: phones, and laptops with the sidebar open),
+ * each row is shown as a card, with the column name beside each value.
  */
 export function DataTable({
   caption,
@@ -31,7 +33,7 @@ export function DataTable({
   }
 
   return (
-    <div className="stack-table overflow-hidden rounded-lg border bg-card">
+    <div className="stack-table w-full overflow-hidden rounded-lg border bg-card">
       <Table role="table" aria-busy={loading}>
         <TableCaption className="sr-only">{caption}</TableCaption>
         <TableHeader role="rowgroup">
@@ -66,7 +68,9 @@ export function DataTable({
                       role="cell"
                       key={column.key}
                       data-label={typeof column.header === 'string' ? column.header : undefined}
-                      className={column.className}
+                      // Text may wrap, so columns shrink to fit instead of being cut off.
+                      // Dates, badges and buttons keep their own one-line rule.
+                      className={cn('whitespace-normal', column.className)}
                     >
                       {column.cell ? column.cell(row) : row[column.key]}
                     </TableCell>

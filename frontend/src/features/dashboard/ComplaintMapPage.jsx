@@ -78,14 +78,16 @@ function FitMapToFeatures({ points }) {
 
   useEffect(() => {
     if (points.length === 0) return
+    // No animation: leaving or reloading the page during a zoom animation made Leaflet throw
+    // (`_leaflet_pos` of a removed map).
     try {
       if (points.length === 1) {
-        map.setView(toLeaflet(points[0]), 14)
+        map.setView(toLeaflet(points[0]), 14, { animate: false })
         return
       }
       map.fitBounds(
         points.map((pt) => toLeaflet(pt)),
-        { padding: [32, 32], maxZoom: 15 },
+        { padding: [32, 32], maxZoom: 15, animate: false },
       )
     } catch {
       // Ignore viewport updates in non-layout test environments.
@@ -123,8 +125,11 @@ export default function ComplaintMapPage() {
   }, [])
 
   const requestKey = `${status}:${categoryId}:${priorityLevel}:${dateFrom}:${dateTo}:${refreshTick}`
+  // ISO dates compare correctly as text. A typed date can get past the min and max hints.
+  const datesInvalid = Boolean(dateFrom && dateTo && dateFrom > dateTo)
 
   useEffect(() => {
+    if (datesInvalid) return undefined
     let active = true
     getComplaintMapGeoJson({
       status: status !== 'ALL' ? status : undefined,
@@ -143,11 +148,12 @@ export default function ComplaintMapPage() {
     return () => {
       active = false
     }
-  }, [status, categoryId, priorityLevel, dateFrom, dateTo, requestKey])
+  }, [status, categoryId, priorityLevel, dateFrom, dateTo, requestKey, datesInvalid])
 
-  const loading = result.key !== requestKey
-  const data = result.key === requestKey ? result.data : null
-  const error = result.key === requestKey ? result.error : null
+  const current = !datesInvalid && result.key === requestKey
+  const loading = !datesInvalid && !current
+  const data = current ? result.data : null
+  const error = current ? result.error : null
 
   const categoryOptions = useMemo(
     () => [
@@ -255,6 +261,9 @@ export default function ComplaintMapPage() {
               value={dateTo}
               min={dateFrom || undefined}
               onChange={(event) => setDateTo(event.target.value)}
+              error={
+                datesInvalid ? 'The end date must be the same as or after the start date.' : null
+              }
             />
           </div>
 
@@ -291,7 +300,12 @@ export default function ComplaintMapPage() {
         </CardContent>
       </Card>
 
-      {error ? (
+      {datesInvalid ? (
+        <EmptyState
+          title="Check the dates"
+          description="Reported from is after Reported to, so no complaints can match. Change one of the dates to see the map."
+        />
+      ) : error ? (
         <ErrorState
           error={error}
           title="Complaint map could not be loaded"

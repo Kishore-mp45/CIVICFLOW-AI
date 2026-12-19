@@ -639,12 +639,12 @@ export default function WorkOrderDetailPage() {
           <CardDescription>Work order scope and summary</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
-          <p className="text-sm whitespace-pre-wrap">{workOrder.summary}</p>
+          <p className="text-sm whitespace-pre-wrap wrap-anywhere">{workOrder.summary}</p>
           {workOrder.resolution_note ? (
             <Alert variant="success" role="region" aria-label="Resolution summary">
               <CheckCircle2Icon aria-hidden="true" />
               <AlertTitle>Resolution note</AlertTitle>
-              <AlertDescription className="whitespace-pre-wrap">
+              <AlertDescription className="whitespace-pre-wrap wrap-anywhere">
                 {workOrder.resolution_note}
               </AlertDescription>
             </Alert>
@@ -653,7 +653,7 @@ export default function WorkOrderDetailPage() {
             <Alert variant="warning" role="region" aria-label="Return reason">
               <RotateCcwIcon aria-hidden="true" />
               <AlertTitle>Returned to staff</AlertTitle>
-              <AlertDescription className="whitespace-pre-wrap">
+              <AlertDescription className="whitespace-pre-wrap wrap-anywhere">
                 {workOrder.return_reason}
               </AlertDescription>
             </Alert>
@@ -719,7 +719,7 @@ export default function WorkOrderDetailPage() {
             ) : null}
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
-            <p className="text-sm whitespace-pre-wrap">
+            <p className="text-sm whitespace-pre-wrap wrap-anywhere">
               {complaint?.description ||
                 workOrder.complaint_description ||
                 'Submitted with uploaded files only (no written description).'}
@@ -730,7 +730,7 @@ export default function WorkOrderDetailPage() {
             <div className="flex items-start gap-2 text-sm">
               <MapPinIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
               <div className="flex flex-col gap-0.5">
-                <p className="font-medium">
+                <p className="font-medium wrap-anywhere">
                   {complaint?.address_text || workOrder.address_text || 'Address not provided'}
                 </p>
                 {complaint?.latitude != null && complaint?.longitude != null ? (
@@ -914,7 +914,7 @@ export default function WorkOrderDetailPage() {
                       </span>
                     ) : null}
                   </div>
-                  <p className="mt-2 whitespace-pre-wrap">{note.body}</p>
+                  <p className="mt-2 whitespace-pre-wrap wrap-anywhere">{note.body}</p>
                 </li>
               ))}
             </ul>

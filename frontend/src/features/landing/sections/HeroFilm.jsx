@@ -1,7 +1,8 @@
 import { ArrowRightIcon } from 'lucide-react'
-import { Fragment, useId, useRef } from 'react'
+import { Fragment, useId } from 'react'
 import { Link } from 'react-router-dom'
 
+import { useInView } from '@/components/motion/useInView'
 import { useTimeline } from '@/components/motion/useTimeline'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -13,6 +14,7 @@ import { StylizedMap } from '../illustrations/StylizedMap'
 import { AssessmentPanel } from '../parts/AssessmentPanel'
 import { ConceptBadge } from '../parts/ConceptBadge'
 import { Eyebrow } from '../parts/Eyebrow'
+import { useReplayOnView } from '../parts/useReplayOnView'
 import { ReviewIndicator } from '../parts/ReviewIndicator'
 
 /**
@@ -43,13 +45,13 @@ const at = (ms, duration) => ({
 
 /**
  * The landing hero: headline, call to action and a short illustrated "film" of how CivicFlow
- * turns a complaint into a verified resolution. The whole section is one timeline, so the
- * headline, the illustration and the AI panel play together. It starts by itself when the page
- * loads; there are no player controls.
+ * turns a complaint into a verified resolution. The whole section is one timeline: it plays by
+ * itself when the page opens, and again whenever the visitor scrolls back to it.
  */
 export function HeroFilm() {
-  const rootRef = useRef(null)
-  useTimeline(rootRef)
+  const [rootRef, inView] = useInView({ threshold: 0.3, once: false })
+  const timeline = useTimeline(rootRef)
+  useReplayOnView(inView, timeline)
   const descriptionId = useId()
 
   return (

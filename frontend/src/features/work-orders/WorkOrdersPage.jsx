@@ -140,9 +140,13 @@ export default function WorkOrdersPage() {
             </Link>
             <PriorityBadge level={wo.priority_level} />
           </div>
-          {wo.title ? <p className="font-medium">{wo.title}</p> : null}
+          {wo.title ? (
+            <p className="font-medium whitespace-normal wrap-anywhere">{wo.title}</p>
+          ) : null}
           {wo.summary ? (
-            <p className="line-clamp-2 max-w-md text-sm text-muted-foreground">{wo.summary}</p>
+            <p className="line-clamp-2 max-w-md text-sm whitespace-normal wrap-anywhere text-muted-foreground">
+              {wo.summary}
+            </p>
           ) : null}
         </div>
       ),

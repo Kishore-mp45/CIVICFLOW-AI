@@ -17,6 +17,17 @@ import { formatSize } from '@/utils/uploadLimits'
 import { collectErrors, validateRequired } from '@/utils/validation'
 
 const STAR_VALUES = [1, 2, 3, 4, 5]
+const STAR_STEPS = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }
+
+/** The star an arrow, Home or End key moves to, wrapping at the ends; null for other keys. */
+function nextStarForKey(key, fromStar) {
+  if (key === 'Home') return 1
+  if (key === 'End') return STAR_VALUES.length
+  const step = STAR_STEPS[key]
+  if (!step) return null
+  const count = STAR_VALUES.length
+  return ((fromStar - 1 + step + count) % count) + 1
+}
 
 function findTimelineResolutionNote(timeline) {
   if (!Array.isArray(timeline) || timeline.length === 0) return null
@@ -57,8 +68,10 @@ function StarRatingDisplay({ rating }) {
 /**
  * Resolution confirmation, reopen request, and 1-5 star feedback card for RESOLVED and CLOSED
  * complaints.
+ * A reopen request moves the complaint out of RESOLVED, so this card disappears. Its
+ * confirmation therefore goes to `onNotice`, for the page to show, when that is given.
  */
-export function ResolutionActionsCard({ complaint, timeline = [], onUpdated }) {
+export function ResolutionActionsCard({ complaint, timeline = [], onUpdated, onNotice }) {
   const closeNoteId = useId()
   const reopenReasonId = useId()
   const commentId = useId()
@@ -132,6 +145,11 @@ export function ResolutionActionsCard({ complaint, timeline = [], onUpdated }) {
     try {
       await closeComplaint(complaint.id, { note: closeNote })
       setCloseNote('')
+      // Messages about the forms that close removes must not stay behind.
+      setReopenErrors({})
+      setReopenError(null)
+      setFeedbackErrors({})
+      setFeedbackError(null)
       setStatusNotice('Thank you. Your complaint has been confirmed and closed.')
       await onUpdated?.()
     } catch (err) {
@@ -159,7 +177,9 @@ export function ResolutionActionsCard({ complaint, timeline = [], onUpdated }) {
       await reopenComplaint(complaint.id, { reason: reopenReason.trim() })
       setReopenReason('')
       setReopenErrors({})
-      setStatusNotice('Your request to reopen has been sent to municipal staff for review.')
+      const notice = 'Your request to reopen has been sent to municipal staff for review.'
+      if (onNotice) onNotice(notice)
+      else setStatusNotice(notice)
       await onUpdated?.()
     } catch (err) {
       const fields = err.fields ?? {}
@@ -171,6 +191,22 @@ export function ResolutionActionsCard({ complaint, timeline = [], onUpdated }) {
     } finally {
       setReopening(false)
     }
+  }
+
+  function selectRating(star) {
+    setRating(star)
+    setFeedbackErrors((prev) => ({ ...prev, rating: undefined }))
+  }
+
+  // A radio group moves with the arrow keys (WAI-ARIA radio group pattern): only one star is
+  // in the tab order, and arrows choose and focus the next star.
+  function handleStarKeyDown(event) {
+    const fromStar = Number(event.target.closest('[data-star]')?.dataset.star) || rating || 1
+    const next = nextStarForKey(event.key, fromStar)
+    if (next === null) return
+    event.preventDefault()
+    selectRating(next)
+    event.currentTarget.querySelector(`[data-star="${next}"]`)?.focus()
   }
 
   async function handleFeedbackSubmit(event) {
@@ -244,7 +280,7 @@ export function ResolutionActionsCard({ complaint, timeline = [], onUpdated }) {
           <div className="flex flex-col gap-3 rounded-lg border bg-muted/30 p-4">
             <h3 className="text-sm font-semibold">Resolution summary</h3>
             {resolutionSummary ? (
-              <p className="text-sm whitespace-pre-wrap">{resolutionSummary}</p>
+              <p className="text-sm whitespace-pre-wrap wrap-anywhere">{resolutionSummary}</p>
             ) : null}
             {completionFiles.length > 0 ? (
               <div className="flex flex-col gap-2">
@@ -380,7 +416,7 @@ export function ResolutionActionsCard({ complaint, timeline = [], onUpdated }) {
             <div className="flex flex-col gap-2 rounded-lg border bg-muted/20 p-4 text-sm">
               <StarRatingDisplay rating={existingFeedback.rating} />
               {existingFeedback.comment ? (
-                <p className="whitespace-pre-wrap">{existingFeedback.comment}</p>
+                <p className="whitespace-pre-wrap wrap-anywhere">{existingFeedback.comment}</p>
               ) : null}
               {existingFeedback.created_at ? (
                 <p className="text-xs text-muted-foreground">
@@ -409,7 +445,9 @@ export function ResolutionActionsCard({ complaint, timeline = [], onUpdated }) {
                 <div
                   role="radiogroup"
                   aria-label="Rating from 1 to 5 stars"
+                  aria-invalid={feedbackErrors.rating ? true : undefined}
                   className="flex flex-wrap items-center gap-2"
+                  onKeyDown={handleStarKeyDown}
                 >
                   {STAR_VALUES.map((star) => {
                     const selected = rating === star
@@ -421,13 +459,12 @@ export function ResolutionActionsCard({ complaint, timeline = [], onUpdated }) {
                         role="radio"
                         aria-checked={selected}
                         aria-label={`${star} ${star === 1 ? 'star' : 'stars'}`}
+                        data-star={star}
+                        tabIndex={star === (rating || 1) ? 0 : -1}
                         variant={selected ? 'secondary' : 'outline'}
                         size="sm"
                         disabled={submittingFeedback}
-                        onClick={() => {
-                          setRating(star)
-                          setFeedbackErrors((prev) => ({ ...prev, rating: undefined }))
-                        }}
+                        onClick={() => selectRating(star)}
                       >
                         <StarIcon
                           aria-hidden="true"

@@ -180,7 +180,7 @@ export default function ReviewQueuePage() {
                 {task.category.name}
               </span>
             ) : null}
-            <p className="line-clamp-2 max-w-md text-sm text-muted-foreground">
+            <p className="line-clamp-2 max-w-md text-sm whitespace-normal wrap-anywhere text-muted-foreground">
               {task.complaint_description || 'Submitted with files only.'}
             </p>
           </div>
@@ -194,7 +194,9 @@ export default function ReviewQueuePage() {
         <div className="flex max-w-xs flex-col gap-1">
           <ReasonBadges task={task} />
           {task.detail ? (
-            <p className="line-clamp-2 text-xs text-muted-foreground">{task.detail}</p>
+            <p className="line-clamp-2 text-xs whitespace-normal text-muted-foreground">
+              {task.detail}
+            </p>
           ) : null}
         </div>
       ),

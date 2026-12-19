@@ -99,11 +99,41 @@ describe('DashboardPage', () => {
 
     await screen.findByRole('list', { name: 'Complaints by category' })
     expect(itemsOf('Complaints by category')).toEqual(['Pothole 900 (73%)', 'Garbage 300 (24%)'])
-    expect(itemsOf('Complaints by department')).toEqual(['Roads 800', 'Unassigned 900'])
+    expect(itemsOf('Complaints by department')).toEqual(['Roads 800 (65%)', 'Unassigned 900 (73%)'])
     expect(itemsOf('Complaints by priority')).toEqual([
       'P0 · Critical priority 34 (3%)',
       'P1 · High priority 700 (57%)',
       'P3 · Low priority 500 (41%)',
+    ])
+  })
+
+  it('draws every distribution bar as its share of all complaints', async () => {
+    getDashboardAnalytics.mockResolvedValue({
+      ...SAMPLE,
+      total_complaints: 10,
+      by_status: [{ status: 'SUBMITTED', count: 5 }],
+      by_category: [{ category_id: 1, category_name: 'Pothole', count: 2 }],
+      by_department: [{ department_id: 3, department_name: 'Roads', count: 1 }],
+      by_priority: [
+        { priority_level: 'high', count: 6 },
+        { priority_level: 'unassigned', count: 4 },
+      ],
+    })
+    renderAt()
+
+    await screen.findByRole('list', { name: 'Complaints by priority' })
+    // The largest row is not stretched to a full bar: 6 of 10 is 60%.
+    const fills = (listName) =>
+      within(screen.getByRole('list', { name: listName }))
+        .getAllByRole('listitem')
+        .map((item) => item.querySelector('.dash-meter__bar').style.getPropertyValue('--dash-fill'))
+    expect(fills('Complaints by status')).toEqual(['0.5'])
+    expect(fills('Complaints by category')).toEqual(['0.2'])
+    expect(fills('Complaints by department')).toEqual(['0.1'])
+    expect(fills('Complaints by priority')).toEqual(['0.6', '0.4'])
+    expect(itemsOf('Complaints by priority')).toEqual([
+      'P1 · High priority 6 (60%)',
+      'No priority set 4 (40%)',
     ])
   })
 

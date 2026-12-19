@@ -126,7 +126,7 @@ function InformationRequestCard({ complaintId, request, onReplied }) {
         <Alert variant="warning" role="region" aria-label="Requested information">
           <AlertDescription>
             <p className="text-xs font-medium">Question</p>
-            <p className="mt-1 whitespace-pre-wrap">{request.question}</p>
+            <p className="mt-1 whitespace-pre-wrap wrap-anywhere">{request.question}</p>
           </AlertDescription>
         </Alert>
 
@@ -278,6 +278,9 @@ export default function ComplaintDetailPage() {
   const [withdrawing, setWithdrawing] = useState(false)
   const [actionError, setActionError] = useState(null)
   const [replySent, setReplySent] = useState(false)
+  // A confirmation from a card that has since gone away (a reopen request removes its card).
+  const [notice, setNotice] = useState(null)
+  const noticeRef = useRef(null)
   usePageTitle(complaint ? `Complaint ${complaint.reference}` : 'Complaint')
 
   const load = useCallback(async () => {
@@ -316,6 +319,11 @@ export default function ComplaintDetailPage() {
       setWithdrawing(false)
     }
   }
+
+  // The button that sent the request has gone, so move focus to its confirmation.
+  useEffect(() => {
+    if (notice) noticeRef.current?.focus()
+  }, [notice])
 
   async function handleReplied() {
     setReplySent(true)
@@ -356,6 +364,17 @@ export default function ComplaintDetailPage() {
           </AlertDescription>
         </Alert>
       ) : null}
+      {notice ? (
+        <Alert
+          ref={noticeRef}
+          tabIndex={-1}
+          variant="success"
+          role="status"
+          className="outline-none"
+        >
+          <AlertDescription>{notice}</AlertDescription>
+        </Alert>
+      ) : null}
       {actionError ? (
         <Alert variant="danger" role="alert">
           <AlertDescription>{actionError}</AlertDescription>
@@ -375,7 +394,12 @@ export default function ComplaintDetailPage() {
       ) : null}
 
       {complaint.status === 'RESOLVED' || complaint.status === 'CLOSED' ? (
-        <ResolutionActionsCard complaint={complaint} timeline={timeline} onUpdated={load} />
+        <ResolutionActionsCard
+          complaint={complaint}
+          timeline={timeline}
+          onUpdated={load}
+          onNotice={setNotice}
+        />
       ) : null}
 
       <div className="grid items-start gap-6 lg:grid-cols-[3fr_2fr]">
@@ -386,14 +410,14 @@ export default function ComplaintDetailPage() {
           <h2 id="details" className="text-lg">
             What you reported
           </h2>
-          <p className="whitespace-pre-wrap">
+          <p className="whitespace-pre-wrap wrap-anywhere">
             {complaint.description || 'You sent files without a written description.'}
           </p>
           {complaint.category ? (
             <p className="text-sm text-muted-foreground">Type: {complaint.category.name}</p>
           ) : null}
           {complaint.address_text ? (
-            <p className="text-sm text-muted-foreground">{complaint.address_text}</p>
+            <p className="text-sm wrap-anywhere text-muted-foreground">{complaint.address_text}</p>
           ) : null}
           <p className="text-sm text-muted-foreground">
             Location: {complaint.latitude.toFixed(5)}, {complaint.longitude.toFixed(5)}
@@ -403,7 +427,7 @@ export default function ComplaintDetailPage() {
               {complaint.files
                 .filter((file) => file.purpose !== 'completion_evidence')
                 .map((file) => (
-                  <li key={file.id}>
+                  <li key={file.id} className="wrap-anywhere">
                     <a
                       className="inline-flex items-center gap-2 text-primary underline underline-offset-4"
                       href={fileUrl(file.id)}

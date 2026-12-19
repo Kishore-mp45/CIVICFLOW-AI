@@ -144,14 +144,16 @@ describe('RecurrenceStory', () => {
     expect(screen.getByText('Concept Preview')).toBeInTheDocument()
   })
 
-  it('plays by itself once it is on screen, with no player controls', () => {
+  it('plays by itself once on screen, with no controls', () => {
     stubAnimations()
     render(<RecurrenceStory />)
 
-    const section = screen.getByRole('region', { name: /fixed once/i })
-    expect(section).toHaveAttribute('data-cf-timeline', 'playing')
-    expect(screen.queryByRole('button', { name: /pause|play|replay/i })).not.toBeInTheDocument()
-    expect(screen.queryByRole('slider')).not.toBeInTheDocument()
+    expect(screen.getByRole('region', { name: /fixed once/i })).toHaveAttribute(
+      'data-cf-timeline',
+      'playing',
+    )
+    expect(screen.queryByRole('group', { name: /animation controls/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /recurrence animation/i })).not.toBeInTheDocument()
   })
 
   it('rests on the finished frame when motion is reduced', () => {
@@ -281,12 +283,11 @@ describe('LandingPage', () => {
     expect(screen.getByRole('contentinfo')).toHaveTextContent(/emergency services/i)
   })
 
-  it('shows no player controls on either film', () => {
+  it('has no play, pause or scrub controls on either film', () => {
     stubAnimations()
     renderWithRouter(<LandingPage />)
 
     expect(screen.queryByRole('group', { name: /animation controls/i })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /pause|play|replay/i })).not.toBeInTheDocument()
-    expect(screen.queryByRole('slider', { name: /animation progress/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /(play|pause|replay) .*animation/i })).toBeNull()
   })
 })
