@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import contextlib
 import io
-from dataclasses import dataclass
+import re
+from collections.abc import Collection
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
@@ -34,7 +36,7 @@ from app.support.files.validation import (
     _check_docx,
     sniff,
 )
-from app.support.rag.chunking import PageContent, chunk_pages
+from app.support.rag.chunking import ChunkDraft, PageContent, chunk_pages
 
 if TYPE_CHECKING:
     from app.support.rag.embeddings import EmbeddingModelAPI
@@ -138,6 +140,78 @@ def split_pdf_pages(pdf_bytes: bytes, *, batch_size: int = 20) -> list[tuple[int
         writer.write(buffer)
         batches.append((start_idx + 1, end_idx, buffer.getvalue()))
     return batches
+
+
+# Sarvam writes a description under every photograph in a PDF ("The image shows a road with...").
+# That is its own wording, not the document's, so it must never be indexed or cited.
+_PICTURE_DESCRIPTION = re.compile(
+    r"\b(?:The|This) (?:image|photo|photograph|picture) "
+    r"(?:shows|depicts|captures|features)\b.*"
+)
+
+
+def strip_picture_descriptions(markdown: str) -> str:
+    """Remove model-written photo descriptions, from where one starts to the end of its line."""
+    lines = [_PICTURE_DESCRIPTION.sub("", line).rstrip() for line in markdown.split("\n")]
+    return "\n".join(lines)
+
+
+def chunk_page_runs(pages: list[PageContent]) -> list[ChunkDraft]:
+    """Chunk each run of consecutive pages on its own.
+
+    When only some pages are indexed, a chunk must not join the end of one section to the start
+    of a distant one: its page range would then claim pages that were never read.
+    """
+    runs: list[list[PageContent]] = []
+    for page in pages:
+        previous = runs[-1][-1].page_number if runs else None
+        adjacent = bool(runs) and (
+            (previous is None and page.page_number is None)  # unnumbered text stays together
+            or (
+                previous is not None
+                and page.page_number is not None
+                and page.page_number == previous + 1
+            )
+        )
+        if adjacent:
+            runs[-1].append(page)
+        else:
+            runs.append([page])
+    drafts: list[ChunkDraft] = []
+    for run in runs:
+        for draft in chunk_pages(run):
+            drafts.append(replace(draft, chunk_index=len(drafts)))
+    return drafts
+
+
+def split_selected_pages(
+    pdf_bytes: bytes, pages: Collection[int], *, batch_size: int = 20
+) -> list[tuple[list[int], bytes]]:
+    """Cut only the chosen 1-based pages into slices of at most `batch_size` pages.
+
+    Each slice comes with the original page numbers it holds, in order, so a citation still
+    names the page of the source document even though other pages were left out.
+    """
+    if batch_size < 1:
+        raise ValueError("batch_size must be at least 1")
+
+    reader = PdfReader(io.BytesIO(pdf_bytes))
+    total_pages = len(reader.pages)
+    wanted = sorted(set(pages))
+    outside = [number for number in wanted if number < 1 or number > total_pages]
+    if outside:
+        raise ValueError(f"Page(s) {outside} are not in this {total_pages}-page document.")
+
+    slices: list[tuple[list[int], bytes]] = []
+    for start in range(0, len(wanted), batch_size):
+        numbers = wanted[start : start + batch_size]
+        writer = PdfWriter()
+        for number in numbers:
+            writer.add_page(reader.pages[number - 1])
+        buffer = io.BytesIO()
+        writer.write(buffer)
+        slices.append((numbers, buffer.getvalue()))
+    return slices
 
 
 def upload_policy_version(
@@ -268,8 +342,14 @@ def index_policy_version(
     embedder: EmbeddingModelAPI | None = None,
     vector_store: VectorStoreAPI | None = None,
     auto_activate: bool = False,
+    include_pages: Collection[int] | None = None,
 ) -> PolicyVersion:
-    """Extract, chunk, embed, and index one PolicyVersion into PostgreSQL and the vector store."""
+    """Extract, chunk, embed, and index one PolicyVersion into PostgreSQL and the vector store.
+
+    `include_pages` (PDF only) limits indexing to those 1-based pages, so covers, photographs,
+    statistics and sections that have nothing to do with complaints are never read, chunked or
+    embedded. Page numbers in citations stay those of the original document.
+    """
     version = session.get(PolicyVersion, version_id)
     if version is None:
         raise NotFoundError("That policy version does not exist.")
@@ -302,23 +382,34 @@ def index_policy_version(
         pages: list[PageContent] = []
         if version.content_type == PDF.content_type or version.storage_key.endswith(".pdf"):
             batch_size = max(1, settings.max_document_pages)
-            for start_page, end_page, slice_bytes in split_pdf_pages(
-                raw_bytes, batch_size=batch_size
-            ):
+            if include_pages is not None:
+                slices = split_selected_pages(raw_bytes, include_pages, batch_size=batch_size)
+            else:
+                slices = [
+                    (list(range(start, end + 1)), data)
+                    for start, end, data in split_pdf_pages(raw_bytes, batch_size=batch_size)
+                ]
+            for numbers, slice_bytes in slices:
                 parsed = sarvam.parse_document(
                     slice_bytes,
-                    filename=f"policy_{version.id}_p{start_page}_{end_page}.pdf",
+                    filename=f"policy_{version.id}_p{numbers[0]}_{numbers[-1]}.pdf",
                     content_type=PDF.content_type,
                 )
                 _require_every_page(parsed)
-                if parsed.pages:
+                if parsed.pages and len(parsed.pages) == len(numbers):
                     pages.extend(
-                        PageContent(page_number=start_page + offset, markdown=markdown)
-                        for offset, markdown in enumerate(parsed.pages)
+                        PageContent(
+                            page_number=number, markdown=strip_picture_descriptions(markdown)
+                        )
+                        for number, markdown in zip(numbers, parsed.pages, strict=True)
                     )
-                else:  # no page data: only name a page when the slice has exactly one
-                    number = start_page if start_page == end_page else None
-                    pages.append(PageContent(page_number=number, markdown=parsed.text))
+                else:  # no usable page data: only name a page when the slice has exactly one
+                    number = numbers[0] if len(numbers) == 1 else None
+                    pages.append(
+                        PageContent(
+                            page_number=number, markdown=strip_picture_descriptions(parsed.text)
+                        )
+                    )
         else:
             parsed = sarvam.parse_document(
                 raw_bytes,
@@ -328,7 +419,7 @@ def index_policy_version(
             _require_every_page(parsed)
             pages.append(PageContent(page_number=None, markdown=parsed.text))
 
-        drafts = chunk_pages(pages)
+        drafts = chunk_page_runs(pages)
         if not drafts:
             raise ValueError("No text could be extracted from this policy document.")
 

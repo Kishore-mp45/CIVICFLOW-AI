@@ -1,0 +1,27 @@
+{
+  "_note": "Official published documents of the Coimbatore City Municipal Corporation. Only the listed pages are read, chunked and embedded; page numbers are those of the PDF file (printed number + 1 for the Citizens Charter). Everything else is left out on purpose. These are real documents: do not edit their text. The synthetic file sample_municipal_sop.md is not part of this set.",
+  "documents": [
+    {
+      "file": "CitizensCharterEnglish1.pdf",
+      "title": "Coimbatore City Municipal Corporation: Citizen's Charter",
+      "version_label": "second edition (undated)",
+      "pages": [4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 17, 18, 19, 34, 35, 36, 43, 44, 46],
+      "kept": "Services the corporation provides; citizen duties and what to report; water supply, sewerage, solid waste, roads and street lights, with their response times and who to contact; online and SMS grievance channels; weekend complaint line.",
+      "left_out": "Cover and contents; introduction and objectives; zone phone directory and key-officials phone list; city statistics and credit rating; birth and death registration; trade licences; immunisation; dispensaries; town planning; revenue; rain water harvesting; forms; institution list; image-only pages 49 to 54; organisation chart."
+    },
+    {
+      "file": "Complete_streets_policy.pdf",
+      "title": "Coimbatore City Municipal Corporation: Complete Streets Policy 2026",
+      "version_label": "2026",
+      "pages": [16, 17, 18, 50, 51, 52],
+      "kept": "Street maintenance and enforcement; manhole covers, stormwater and encroachments on streets; which agency does which maintenance work (Annexure E); repair time limits.",
+      "left_out": "Cover, photographs, vision and goals, design guidance, hiring and procurement annexures, impact indicators, contractor penalties, legal text, institutional set-up, funding."
+    }
+  ],
+  "not_indexed": [
+    {
+      "file": "Parking_Policy,_Strategy_Action_plan.pdf",
+      "reason": "A parking policy. The system has no parking or encroachment category, so nothing would retrieve it. Add it when such a category exists."
+    }
+  ]
+}

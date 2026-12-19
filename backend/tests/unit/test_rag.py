@@ -55,3 +55,61 @@ def test_page_text_comes_from_the_per_page_results() -> None:
         "## One",
         "## Two",
     ]
+
+
+def _numbered_pdf(count: int) -> bytes:
+    """A PDF whose page n is n * 100 points wide, so a page can be told apart by its width."""
+    from pypdf import PdfWriter
+
+    writer = PdfWriter()
+    for number in range(1, count + 1):
+        writer.add_blank_page(width=number * 100, height=100)
+    out = io.BytesIO()
+    writer.write(out)
+    return out.getvalue()
+
+
+def test_selected_pages_keep_their_original_numbers() -> None:
+    from pypdf import PdfReader
+
+    from app.support.rag.ingestion import split_selected_pages
+
+    slices = split_selected_pages(_numbered_pdf(8), [7, 2, 3, 2, 8], batch_size=2)
+
+    # Sorted, no repeats, cut into slices of at most 2 pages, each with its source numbers.
+    assert [numbers for numbers, _ in slices] == [[2, 3], [7, 8]]
+    widths = [
+        [float(page.mediabox.width) for page in PdfReader(io.BytesIO(data)).pages]
+        for _, data in slices
+    ]
+    assert widths == [[200.0, 300.0], [700.0, 800.0]]
+
+
+def test_selecting_a_page_that_does_not_exist_is_refused() -> None:
+    import pytest
+
+    from app.support.rag.ingestion import split_selected_pages
+
+    with pytest.raises(ValueError, match=r"\[9\].*8-page"):
+        split_selected_pages(_numbered_pdf(8), [2, 9])
+
+
+def test_chunks_never_join_pages_that_were_skipped_between() -> None:
+    from app.support.rag.ingestion import chunk_page_runs
+
+    chunks = chunk_page_runs(
+        [
+            PageContent(4, "# Water\n\nReport leaks."),
+            PageContent(5, "More about water."),
+            PageContent(34, "# Roads\n\nPatch potholes."),
+        ]
+    )
+    assert [(c.page_start, c.page_end) for c in chunks] == [(4, 5), (34, 34)]
+    assert [c.chunk_index for c in chunks] == [0, 1]
+
+
+def test_model_written_photo_descriptions_are_removed() -> None:
+    from app.support.rag.ingestion import strip_picture_descriptions
+
+    text = "## Rules\n\nFill potholes in 2 days.\nThe image shows a road with a pothole. Chennai.\n\nNext."
+    assert strip_picture_descriptions(text) == "## Rules\n\nFill potholes in 2 days.\n\n\nNext."

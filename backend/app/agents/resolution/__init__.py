@@ -1,4 +1,4 @@
-"""Resolution Agent package (P8-T10): drafts work orders with verified SOP citations."""
+"""Resolution Agent package (P8-T10): drafts work orders with verified policy citations."""
 
 from app.agents.resolution.agent import run_resolution_agent
 from app.agents.resolution.prompt import PROMPT_VERSION, SYSTEM_PROMPT, build_user_prompt

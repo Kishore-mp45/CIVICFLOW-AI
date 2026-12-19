@@ -248,7 +248,7 @@ def run_evaluation(
             cid
             for cid, _ in fused
             if vec_scores.get(cid, 0.0) >= min_vector_similarity
-            or bm25_scores.get(cid, 0.0) >= min_bm25_score
+            and bm25_scores.get(cid, 0.0) >= min_bm25_score
         ][:top_k]
 
         if item.is_negative:

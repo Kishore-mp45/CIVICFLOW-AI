@@ -50,7 +50,7 @@ def test_publish_search_cite_and_withdraw(client, db: Session, tmp_path) -> None
     store, model = InMemoryVectorStore(), FakeEmbeddingModel()
 
     def search(query: str, **overrides) -> RetrievalResult:
-        options = {"vector_store": store, "embedder": model, "min_vector_similarity": 1.0}
+        options = {"vector_store": store, "embedder": model, "min_vector_similarity": 0.0}
         return retrieve_policy_passages(
             db, query, settings=make_settings(), **{**options, **overrides}
         )
@@ -75,6 +75,8 @@ def test_publish_search_cite_and_withdraw(client, db: Session, tmp_path) -> None
     citation = client.get(f"/api/v1/policies/citations/{best.chunk_id}")
     assert citation.json()["page_start"] == 2
     assert search("passport renewal").status == "none_found"
+    # Matching words alone is not enough: the passage must also be similar in meaning.
+    assert search("blocked drains", min_vector_similarity=1.01).status == "none_found"
 
     class Down(InMemoryVectorStore):
         def query(self, *args, **kwargs):
@@ -120,3 +122,60 @@ def test_a_document_with_unreadable_pages_is_not_indexed(client, db: Session, tm
             vector_store=InMemoryVectorStore(),
         )
     assert version.status == "failed"
+
+
+def test_only_the_chosen_pages_are_read_and_keep_their_page_numbers(
+    client, db: Session, tmp_path
+) -> None:
+    storage = LocalFileStorage(tmp_path)
+    client.app.dependency_overrides[get_storage] = lambda: storage
+    make_user(db, "admin@example.com", role="admin")
+    sign_in(client, "admin@example.com")
+    uploaded = client.post(
+        "/api/v1/admin/policies",
+        data={"title": "Charter", "version_label": "v1"},
+        files={"file": ("charter.pdf", pdf(6), "application/pdf")},
+        headers=csrf(client),
+    )
+    version_id = uploaded.json()["version"]["id"]
+
+    # Pages 2 and 5 are the ones needed. The fake reader returns one text per page it is sent.
+    sarvam = FakeSarvam()
+    sarvam.document = sarvam.document.model_copy(
+        update={
+            "pages": ["# Roads\n\nFill potholes in 10 days.", "# Lamps\n\nRepair lamps in 3 days."]
+        }
+    )
+    sent_pages: list[int] = []
+    original = sarvam.parse_document
+
+    def spy(data: bytes, **kwargs):
+        from pypdf import PdfReader
+
+        sent_pages.append(len(PdfReader(io.BytesIO(data)).pages))
+        return original(data, **kwargs)
+
+    sarvam.parse_document = spy  # type: ignore[method-assign]
+    store, model = InMemoryVectorStore(), FakeEmbeddingModel()
+    ingestion.index_policy_version(
+        db,
+        version_id=version_id,
+        settings=make_settings(),
+        storage=storage,
+        sarvam=sarvam,
+        embedder=model,
+        vector_store=store,
+        include_pages=[2, 5],
+    )
+
+    assert sent_pages == [2]  # only the two chosen pages were sent, in one slice
+    from sqlalchemy import select
+
+    from app.db.models import PolicyChunk
+
+    rows = db.scalars(
+        select(PolicyChunk)
+        .where(PolicyChunk.version_id == version_id)
+        .order_by(PolicyChunk.chunk_index)
+    ).all()
+    assert [(row.section, row.page_start) for row in rows] == [("Roads", 2), ("Lamps", 5)]

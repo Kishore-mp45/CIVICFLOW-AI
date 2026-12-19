@@ -151,7 +151,9 @@ def retrieve_policy_passages(
             continue
         vec_sim = vector_scores.get(chunk_id, 0.0)
         bm25_sc = bm25_scores.get(chunk_id, 0.0)
-        if vec_sim < min_vector_similarity and bm25_sc < min_bm25_score:
+        # A passage must clear BOTH floors. Keeping it when only one is met let everyday words
+        # shared with an unrelated question (BM25) pull in passages that do not answer it.
+        if vec_sim < min_vector_similarity or bm25_sc < min_bm25_score:
             continue
 
         chunk, version, document = record

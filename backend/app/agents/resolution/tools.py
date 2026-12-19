@@ -1,4 +1,4 @@
-"""Tools for the Resolution Agent (P8-T10): RAG SOP retrieval and label lookups."""
+"""Tools for the Resolution Agent (P8-T10): RAG policy retrieval and label lookups."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ def retrieve_sop_passages(
     query: str,
     settings: Settings,
 ) -> tuple[list[dict[str, Any]], set[int], str | None]:
-    """Retrieve approved municipal SOP passages via hybrid RAG search.
+    """Retrieve approved municipal policy passages via hybrid RAG search.
 
     Returns ``(passages, retrieved_chunk_ids, error_message)``. Missing matches
     yield ``([], set(), None)``; retrieval failures yield ``([], set(), error)``
@@ -38,7 +38,7 @@ def retrieve_sop_passages(
         logger.warning("resolution_policy_retrieval_exception", exc_info=exc)
         return [], set(), str(exc) or type(exc).__name__
     if result.status == "failed":
-        return [], set(), result.error or "SOP policy retrieval failed."
+        return [], set(), result.error or "Policy retrieval failed."
     if result.status == "none_found" or not result.passages:
         return [], set(), None
 

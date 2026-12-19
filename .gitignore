@@ -34,3 +34,8 @@ models/
 .DS_Store
 Thumbs.db
 .neon
+
+# Real policy PDFs and demo photos: large or third-party (CC BY-SA), kept on each computer only.
+# The page lists (official_documents.json) and the demo sheet are tracked.
+sample-data/policies/*.pdf
+sample-data/demo/*.jpg
