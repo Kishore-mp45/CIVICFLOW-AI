@@ -9,7 +9,6 @@ import { RECURRENCE } from '../content'
 import { CategoryGlyph } from '../illustrations/CategoryGlyph'
 import { AssessmentPanel } from '../parts/AssessmentPanel'
 import { ConceptBadge } from '../parts/ConceptBadge'
-import { FilmControls } from '../parts/FilmControls'
 import { SectionHeading } from '../parts/SectionHeading'
 
 /** When each beat starts, in milliseconds. The film is about seven seconds. */
@@ -125,8 +124,8 @@ function RecurrenceScene() {
 
 /**
  * Recurrence detection, told as a short film: a pothole is reported, repaired, and reported again
- * at the same place, and CivicFlow flags it. It waits until it is on screen to start, and has its
- * own controls, named so they are not confused with the hero's.
+ * at the same place, and CivicFlow flags it. It waits until it is on screen to start, then plays
+ * by itself; there are no player controls.
  */
 export function RecurrenceStory() {
   const [rootRef, inView] = useInView({ threshold: 0.35 })
@@ -139,7 +138,6 @@ export function RecurrenceStory() {
     // Start once, the first time it is on screen. The timeline settles on 'paused' at the first
     // frame once it has attached; before that the status is stale, so wait for it. Reduced
     // motion rests on the last frame and an old browser shows it as it is: neither is started.
-    // If the visitor has already played it, their choice stands.
     if (status === 'playing' || status === 'ended') started.current = true
     if (!inView || started.current || reduced || status !== 'paused') return
     started.current = true
@@ -218,11 +216,6 @@ export function RecurrenceStory() {
             </div>
           </div>
 
-          <FilmControls
-            timeline={timeline}
-            name="recurrence animation"
-            className="cf-recurrence__controls"
-          />
           <p id={descriptionId} className="sr-only">
             {RECURRENCE.description}
           </p>

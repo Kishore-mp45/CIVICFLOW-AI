@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -82,30 +82,23 @@ describe('HeroFilm', () => {
     ).toBeInTheDocument()
   })
 
-  it('plays as a film the visitor can pause and scrub', () => {
+  it('plays by itself, with no play, pause or scrub controls', () => {
     const animations = [fakeAnimation(2000), fakeAnimation(10600)]
     Element.prototype.getAnimations = () => animations
     vi.stubGlobal('requestAnimationFrame', (callback) => setTimeout(() => callback(0), 16))
     vi.stubGlobal('cancelAnimationFrame', (id) => clearTimeout(id))
 
     renderWithRouter(<HeroFilm />)
-    const hero = screen.getByRole('region', { name: /genuinely fixed/i })
-    expect(hero).toHaveAttribute('data-cf-timeline', 'playing')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Pause animation' }))
-    expect(hero).toHaveAttribute('data-cf-timeline', 'paused')
-
-    fireEvent.change(screen.getByRole('slider', { name: 'Animation progress' }), {
-      target: { value: '500' },
-    })
-    expect(animations.map((a) => a.currentTime)).toEqual([5300, 5300])
-
-    fireEvent.click(screen.getByRole('button', { name: 'Replay animation' }))
-    expect(hero).toHaveAttribute('data-cf-timeline', 'playing')
-    expect(animations.map((a) => a.currentTime)).toEqual([0, 0])
+    expect(screen.getByRole('region', { name: /genuinely fixed/i })).toHaveAttribute(
+      'data-cf-timeline',
+      'playing',
+    )
+    expect(screen.queryByRole('button', { name: /pause|play|replay/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('slider')).not.toBeInTheDocument()
   })
 
-  it('shows the finished frame without controls when motion is reduced', () => {
+  it('shows the finished frame when motion is reduced', () => {
     Element.prototype.getAnimations = () => [fakeAnimation(10600)]
     setReducedMotion(true)
 
@@ -115,7 +108,6 @@ describe('HeroFilm', () => {
       'data-cf-timeline',
       'ended',
     )
-    expect(screen.queryByRole('group', { name: 'Animation controls' })).not.toBeInTheDocument()
   })
 
   it('falls back to the finished frame where animations cannot be driven', () => {
@@ -125,7 +117,6 @@ describe('HeroFilm', () => {
       'data-cf-timeline',
       'unsupported',
     )
-    expect(screen.queryByRole('group', { name: 'Animation controls' })).not.toBeInTheDocument()
     // Everything is still there to read and use.
     expect(screen.getByRole('link', { name: 'Report a problem' })).toBeInTheDocument()
   })

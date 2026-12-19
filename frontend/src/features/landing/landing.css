@@ -490,136 +490,6 @@
   stroke: var(--cf-teal-light);
 }
 
-/* ---------- Film controls (see FilmControls.jsx) ---------- */
-
-.cf-landing .cf-film-controls {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.25rem 0.5rem;
-  color: var(--cf-ink);
-}
-
-.cf-landing .cf-film-btn {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  border-radius: 999px;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-  transition:
-    background-color var(--cf-dur-1) var(--cf-ease),
-    transform var(--cf-dur-1) var(--cf-ease);
-}
-.cf-landing .cf-film-btn:hover {
-  background: rgb(11 31 51 / 0.08);
-}
-.cf-landing .cf-film-btn:active {
-  transform: scale(0.94);
-}
-.cf-landing .cf-film-btn--primary {
-  background: var(--cf-navy);
-  color: var(--cf-ivory);
-}
-.cf-landing .cf-film-btn--primary:hover {
-  background: #16324d;
-}
-
-.cf-landing .cf-film-time {
-  flex: none;
-  min-width: 5.5ch;
-  font-size: 0.8125rem;
-  font-variant-numeric: tabular-nums;
-  color: var(--cf-ink-muted);
-}
-
-/* The scrubber is a native range input. The filled part is drawn from --cf-scrub. */
-.cf-landing .cf-scrubber {
-  --cf-scrub: 0%;
-  --cf-track: var(--cf-line);
-  flex: 1;
-  min-width: 0;
-  height: 2.75rem;
-  margin: 0;
-  appearance: none;
-  background: transparent;
-  cursor: pointer;
-  touch-action: pan-y; /* a vertical swipe over the bar still scrolls the page */
-}
-.cf-landing .cf-scrubber::-webkit-slider-runnable-track {
-  height: 4px;
-  border-radius: 999px;
-  background: linear-gradient(
-    to right,
-    var(--cf-blue) var(--cf-scrub),
-    var(--cf-track) var(--cf-scrub)
-  );
-}
-.cf-landing .cf-scrubber::-webkit-slider-thumb {
-  width: 1rem;
-  height: 1rem;
-  margin-top: -6px;
-  appearance: none;
-  border: 2px solid var(--cf-ivory);
-  border-radius: 50%;
-  background: var(--cf-blue);
-  box-shadow: 0 0 0 1px var(--cf-blue);
-}
-.cf-landing .cf-scrubber::-moz-range-track {
-  height: 4px;
-  border-radius: 999px;
-  background: var(--cf-track);
-}
-.cf-landing .cf-scrubber::-moz-range-progress {
-  height: 4px;
-  border-radius: 999px;
-  background: var(--cf-blue);
-}
-.cf-landing .cf-scrubber::-moz-range-thumb {
-  width: 0.75rem;
-  height: 0.75rem;
-  border: 2px solid var(--cf-ivory);
-  border-radius: 50%;
-  background: var(--cf-blue);
-  box-shadow: 0 0 0 1px var(--cf-blue);
-}
-
-.cf-landing .cf-dark .cf-film-controls {
-  color: var(--cf-on-dark);
-}
-.cf-landing .cf-dark .cf-film-btn:hover {
-  background: rgb(255 255 255 / 0.12);
-}
-.cf-landing .cf-dark .cf-film-btn--primary {
-  background: var(--cf-ivory);
-  color: var(--cf-navy);
-}
-.cf-landing .cf-dark .cf-film-time {
-  color: var(--cf-on-dark-muted);
-}
-.cf-landing .cf-dark .cf-scrubber {
-  --cf-track: var(--cf-line-on-dark);
-}
-.cf-landing .cf-dark .cf-scrubber::-webkit-slider-runnable-track {
-  background: linear-gradient(
-    to right,
-    var(--cf-blue-light) var(--cf-scrub),
-    var(--cf-track) var(--cf-scrub)
-  );
-}
-.cf-landing .cf-dark .cf-scrubber::-moz-range-progress {
-  background: var(--cf-blue-light);
-}
-.cf-landing .cf-dark .cf-scrubber::-webkit-slider-thumb,
-.cf-landing .cf-dark .cf-scrubber::-moz-range-thumb {
-  border-color: var(--cf-navy);
-  background: var(--cf-blue-light);
-}
-
 /* ---------- Header (see LandingHeader.jsx) ---------- */
 
 .cf-landing .cf-sentinel {
@@ -812,12 +682,6 @@
   line-height: 1.25;
   letter-spacing: -0.01em;
   text-align: center;
-}
-
-.cf-landing .cf-film__controls {
-  align-self: center;
-  width: 100%;
-  max-width: 34rem;
 }
 
 /* ---------- Illustration (see illustrations/) ---------- */
@@ -1452,12 +1316,6 @@
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
-}
-.cf-landing .cf-recurrence__controls {
-  grid-column: 1 / -1;
-  justify-self: center;
-  width: 100%;
-  max-width: 34rem;
 }
 
 .cf-landing .cf-rtimeline {

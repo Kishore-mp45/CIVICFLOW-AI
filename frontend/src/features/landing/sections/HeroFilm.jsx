@@ -13,7 +13,6 @@ import { StylizedMap } from '../illustrations/StylizedMap'
 import { AssessmentPanel } from '../parts/AssessmentPanel'
 import { ConceptBadge } from '../parts/ConceptBadge'
 import { Eyebrow } from '../parts/Eyebrow'
-import { FilmControls } from '../parts/FilmControls'
 import { ReviewIndicator } from '../parts/ReviewIndicator'
 
 /**
@@ -45,11 +44,12 @@ const at = (ms, duration) => ({
 /**
  * The landing hero: headline, call to action and a short illustrated "film" of how CivicFlow
  * turns a complaint into a verified resolution. The whole section is one timeline, so the
- * controls play, pause, replay and scrub the headline, the illustration and the AI panel together.
+ * headline, the illustration and the AI panel play together. It starts by itself when the page
+ * loads; there are no player controls.
  */
 export function HeroFilm() {
   const rootRef = useRef(null)
-  const timeline = useTimeline(rootRef)
+  useTimeline(rootRef)
   const descriptionId = useId()
 
   return (
@@ -150,7 +150,6 @@ export function HeroFilm() {
             {HERO.closing}
           </p>
 
-          <FilmControls timeline={timeline} className="cf-film__controls" />
           <p id={descriptionId} className="sr-only">
             {HERO.description}
           </p>
